@@ -18,5 +18,5 @@ export function rememberRanges(mods, previous) {
   });
 }
 
-/** Whether a poe2db page shows other values than the game data for a modifier. */
+/** Whether two texts of a modifier have the same values. */
 export const sameValues = (a, b) => values(a) === values(b);

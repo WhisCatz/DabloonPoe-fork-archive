@@ -279,7 +279,7 @@ const omens = Object.fromEntries(
 const BONE_NAME = /(Jawbone|Rib|Collarbone|Cranium|Vertebrae)$/;
 /** Reforging materials (Forgemarks and Bloodvials). */
 const REFORGE_NAME = /^((Crimson|Sanguine|Sovereign) Iron|Crimson (Copper|Leather|Silver)|Sanguar (Resin|Thread|Oil)|(Scarlet|Incurable|Undying) Hide|(Vermilion|Auric|Eternal) Gold|Raw Bloodstone|Bloodvial of \w+)$/;
-const wantedIcon = (name) => ["Blacksmith's Whetstone", "Armourer's Scrap", "Arcanist's Etcher", "Glassblower's Bauble"].includes(name) || name in omens || essences.some((e) => e.name === name) || BONE_NAME.test(name) || REFORGE_NAME.test(name);
+const wantedIcon = (name) => ["Blacksmith's Whetstone", "Armourer's Scrap", "Arcanist's Etcher", "Glassblower's Bauble"].includes(name) || name in omens || essences.some((e) => e.name === name) || /^Essence of | Essence$/.test(name) || BONE_NAME.test(name) || REFORGE_NAME.test(name);
 
 const previous = await readFile(OUTPUT, "utf8").then(JSON.parse).catch(() => null);
 const { icons, exchange, tradeBases, trade, tradeRelics } = await loadTradeSite({ previous, wantedIcon });
@@ -383,7 +383,7 @@ async function loadWeights() {
   }
   const perPage = {};
   const baseToPage = {};
-  // Pages whose modifiers have other values than the game data: poe2db hasn't followed the patch yet.
+  // Pages still showing the values a patch replaced: their weights are from before it too.
   const dated = [];
   let matched = 0, unmatched = 0;
   for (const name of pages) {
@@ -415,7 +415,8 @@ async function loadWeights() {
       // A weight shown as the number 1 is unknown: null, so it doesn't fall back to the common one.
       weights[found[0].id] = typeof x.DropChance === "string" ? Number(x.DropChance) : null;
       matched++;
-      if (!sameValues(decodeHtml(x.str.replace(/<br\s*\/?>/g, " ")), found[0].text)) differ++;
+      const { was } = changed.get(found[0].id);
+      if (was && sameValues(decodeHtml(x.str.replace(/<br\s*\/?>/g, " ")), was)) differ++;
     }
     if (differ) dated.push([name, differ]);
     perPage[name] = weights;
@@ -445,11 +446,13 @@ async function loadWeights() {
     const diff = Object.entries(weights).filter(([id, w]) => (common[id] ?? null) !== w);
     if (diff.length) overrides[name] = Object.fromEntries(diff);
   }
-  console.log(`poe2db pages with other values than the game data: ${dated.map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`);
+  console.log(`poe2db pages from before the last patch: ${dated.map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`);
   console.log(`poe2db weights: ${pages.length} pages, ${matched} matched, ${unmatched} not matched`);
   return { source: "poe2db", fetchedAt: new Date().toISOString(), mods: common, pages: overrides, bases: baseToPage, estimated, dated: dated.map(([name]) => name) };
 }
 
+/** The modifiers, with the values a patch replaced. */
+const changed = new Map(rememberRanges(usedMods, previous?.mods).map((m) => [m.id, m]));
 let weights;
 try {
   weights = await loadWeights();
@@ -478,7 +481,7 @@ const data = {
   version,
   generatedAt: new Date().toISOString(),
   bases,
-  mods: rememberRanges(usedMods, previous?.mods),
+  mods: [...changed.values()],
   corruptions: usedCorruptions,
   desecrated: usedDesecrated,
   bloodforged: usedBloodforged,

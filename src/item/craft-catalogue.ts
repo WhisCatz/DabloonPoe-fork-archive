@@ -169,6 +169,8 @@ function unknownMethod({ name, category }: CatalogueEntry): [CraftFamilyId, Craf
   if (category === "LineageSupportGems") return ["gems", { by: "none", why: say("A support gem, socketed into a skill gem in the game: it doesn't change the item shown here.") }];
   if (name === "Starlit Ore") return ["runeforging", { by: "none", why: NO_RULES }];
   if (name === "Bloodstone of Sevira") return ["reforging", { by: "none", why: NO_RULES }];
+  // Only the exchange names it: nothing says yet whether it is used on an item.
+  if (!CATALOGUE.entries.some((e) => e.name === name)) return ["other", { by: "none", why: NO_RULES }];
   return ["other", { by: "none", why: NOT_ITEM }];
 }
 
@@ -180,7 +182,7 @@ export function craftMethods(data: ModData): CraftMethod[] {
   const entries = new Map(CATALOGUE.entries.map((e) => [e.name, e]));
   // Newer mod data (downloaded) or the exchange may name items this version's catalogue doesn't.
   for (const name of [...known.keys(), ...Object.keys(data.exchange ?? {})])
-    if (!entries.has(name) && !/^Waystone \(Tier \d+\)$/.test(name) && (known.has(name) || /^Omen of /.test(name) || NEW_CRAFTS.some(([named]) => named.test(name)))) entries.set(name, { name });
+    if (!entries.has(name) && !/^Waystone \(Tier \d+\)$/.test(name)) entries.set(name, { name });
   // Bones that don't exist (a Gnawed Cranium): only the ones the game data names.
   for (const [name, [family]] of known) if (family === "desecration" && !CATALOGUE.entries.some((e) => e.name === name) && !data.exchange?.[name]) entries.delete(name);
   const effects = new Map<string, string>([...utilityData.catalysts.map((c) => [c.name, c.effect] as const)]);
