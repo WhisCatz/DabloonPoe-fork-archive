@@ -1,3 +1,14 @@
+# Path of Exile 2 patch 1.0.1 (not published yet)
+
+- The new currency and items of patch 1.0.1 that the official trade site already lists can be searched and priced: Essence of the Sanguar, Bloodbound Essence, Mark of Silas, the Bat, Panther, Hawk and Stoat Idols, Toxic Residue, and the uniques that changed base. French and Spanish names come from the game's own files.
+- Reforging: the renamed Forgemarks are found on the exchange again.
+- Instilling: the recipes of patch 1.0.1, from GGG's own passive tree. Infinite Incantation and Harmony of Elements are added, Prospero's Pact has its new recipe and Explosives Expert its old one. Around twenty passive texts are updated.
+- Crafting: what the exchange names before the game data describes it is listed as having no verified rule yet. It is no longer left out, or said not to be used on an item.
+- Crafting: when a patch changes the values of a modifier, an item found before keeps its tier, and a Divine Orb is simulated with the new values, as GGG's notes state.
+- Crafting: a chance worked out with weights from before the patch is marked "≈".
+- Trade: prices with long decimals are rounded on screen only. The price sent and compared stays exact.
+- Wealth: patch 1.0.1 changed the look of the Currency tab. A notice asks to compare the counts with the game; an amount that can't be recognised is never saved.
+
 # NOW I HAVE A NEW SKIN HO-HO-HO
 
 0.3.39 (published 23 December 2026)

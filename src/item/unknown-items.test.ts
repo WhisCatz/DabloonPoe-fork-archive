@@ -59,7 +59,7 @@ describe("things a patch added before the data knows them", () => {
       expect(of(name)?.engine).toMatchObject({ by: "none", why: expect.stringContaining("no verified rule") });
     }
     // Added by 1.0.1, and nothing says yet what it does.
-    expect(of("Mark of Silas")).toMatchObject({ family: "other", engine: { by: "none", why: expect.stringContaining("no verified rule") } });
+    expect(of("Mark of Silas")).toMatchObject({ family: "new", engine: { by: "none", why: expect.stringContaining("no verified rule") } });
     // A map fragment, not an augment.
     expect(of("Idol of Estazunti")?.family).toBe("other");
   });

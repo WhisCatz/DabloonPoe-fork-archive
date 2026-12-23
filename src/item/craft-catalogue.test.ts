@@ -53,7 +53,7 @@ describe("every crafting method can be reached", () => {
     expect(byName.size).toBe(methods.length);
     const families = new Set<string>(CRAFT_FAMILIES.map((f) => f.id));
     expect(methods.filter((m) => !families.has(m.family))).toEqual([]);
-    expect(CRAFT_FAMILIES.filter((f) => !methods.some((m) => m.family === f.id))).toEqual([]);
+    expect(CRAFT_FAMILIES.filter((f) => f.id !== "new" && !methods.some((m) => m.family === f.id))).toEqual([]);
     expect(methods.filter((m) => !searchMethods(methods, m.name).includes(m)).map((m) => m.name)).toEqual([]);
   });
   it("only offers the bones the game has", () => {

@@ -68,6 +68,8 @@ export const CRAFT_FAMILIES = [
   { id: "corruption", name: "Corruption" },
   { id: "gems", name: "Gems" },
   { id: "special", name: "Copy, preview and extraction" },
+  /** Named by the exchange only, until the data says what they do: often empty. */
+  { id: "new", name: "New: no rules known yet" },
   { id: "other", name: "Not used on an item: access, progress and encounters" },
   { id: "removed", name: "Removed from the game" },
 ] as const;
@@ -170,7 +172,7 @@ function unknownMethod({ name, category }: CatalogueEntry): [CraftFamilyId, Craf
   if (name === "Starlit Ore") return ["runeforging", { by: "none", why: NO_RULES }];
   if (name === "Bloodstone of Sevira") return ["reforging", { by: "none", why: NO_RULES }];
   // Only the exchange names it: nothing says yet whether it is used on an item.
-  if (!CATALOGUE.entries.some((e) => e.name === name)) return ["other", { by: "none", why: NO_RULES }];
+  if (!CATALOGUE.entries.some((e) => e.name === name)) return ["new", { by: "none", why: NO_RULES }];
   return ["other", { by: "none", why: NOT_ITEM }];
 }
 
