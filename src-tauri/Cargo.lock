@@ -2089,7 +2089,7 @@ dependencies = [
 
 [[package]]
 name = "lazy-poe2"
-version = "0.3.39"
+version = "0.3.40"
 dependencies = [
  "arboard",
  "base64 0.23.1",

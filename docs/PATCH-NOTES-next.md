@@ -1,3 +1,8 @@
+# 0.3.40
+
+- New theme, Slate and gold, for players who find Stained glass too colourful: dark slate with thin gold lines.
+- Choose it in Options → Language and window → Theme. Stained glass stays the default.
+
 # NOW I HAVE A NEW SKIN HO-HO-HO
 
 0.3.39 (published 23 December 2026)

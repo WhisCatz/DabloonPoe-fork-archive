@@ -23,6 +23,31 @@ const sameEverywhere = (text: string): Text => ({ en: text, fr: text, es: text }
 
 export const RELEASE_NOTES: ReleaseNotes[] = [
 {
+  "version": "0.3.40",
+  "kind": "features",
+  "title": {
+    "en": "A quieter theme: Slate and gold",
+    "fr": "Un thème plus sobre : Ardoise et or",
+    "es": "Un tema más sobrio: Pizarra y oro"
+  },
+  "sections": [
+    {
+      "items": [
+        {
+          "en": "New theme, Slate and gold, for players who find Stained glass too colourful: dark slate with thin gold lines.",
+          "fr": "Nouveau thème, Ardoise et or, pour ceux qui trouvent Vitrail trop coloré : ardoise sombre et fins liserés or.",
+          "es": "Nuevo tema, Pizarra y oro, para quienes encuentran Vidriera demasiado colorido: pizarra oscura con finas líneas doradas."
+        },
+        {
+          "en": "Choose it in Options → Language and window → Theme. Stained glass stays the default.",
+          "fr": "À choisir dans Options → Langue et fenêtre → Thème. Vitrail reste le thème par défaut.",
+          "es": "Se elige en Opciones → Idioma y ventana → Tema. Vidriera sigue siendo el tema predeterminado."
+        }
+      ]
+    }
+  ]
+},
+{
   "version": "0.3.39",
   "kind": "features",
   "title": sameEverywhere("NOW I HAVE A NEW SKIN HO-HO-HO"),
