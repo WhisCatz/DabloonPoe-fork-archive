@@ -7,6 +7,7 @@ import { getSettings, saveSettings, type Settings } from "../settings";
 import { t } from "../i18n";
 import { normalizeTheme } from "../theme";
 import LanguagePicker from "./LanguagePicker.vue";
+import ThemePicker from "./ThemePicker.vue";
 
 const settings = ref<Settings | null>(null);
 /** Start with Windows: stored by Windows itself (Run key), not in the settings file. */
@@ -52,13 +53,8 @@ onUnmounted(() => unlisten?.());
 <template>
   <section v-if="settings" class="window-settings">
     <h2>{{ t("Theme") }}</h2>
-    <label>{{ t("Theme") }}
-      <select class="theme-select" :value="normalizeTheme(settings.theme)" @change="saveSettings({ theme: ($event.target as HTMLSelectElement).value as Settings['theme'] })">
-        <option value="glass">{{ t("Stained glass") }}</option>
-        <option value="amethyst">{{ t("Amethyst and gold") }}</option>
-        <option value="minimal">{{ t("Minimal") }}</option>
-      </select>
-    </label>
+    <p class="name">{{ t("Theme") }}</p>
+    <ThemePicker :theme="normalizeTheme(settings.theme)" />
     <p class="help">{{ t("Changes all windows immediately. Screen note styles and item colors stay yours.") }}</p>
     <h2>{{ t("Language") }}</h2>
     <LanguagePicker />
@@ -108,7 +104,6 @@ onUnmounted(() => unlisten?.());
 </template>
 
 <style scoped>
-.theme-select { margin-left: 0.5em; }
 .options { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em 0.9em; margin: 0.4em 0 0.4em 1.7em; }
 .options .check { margin: 0; align-items: center; }
 .corner { display: flex; gap: 0.15em; }

@@ -1,5 +1,6 @@
 // User settings, stored by the Rust backend (settings.rs) in the app config folder.
 
+import type { Theme } from "./theme";
 import { invoke } from "@tauri-apps/api/core";
 import { LIT_PANE, readable } from "./readable-color";
 import type { CurrencyId } from "./item/currency";
@@ -101,7 +102,7 @@ export interface ScoreLevel {
 export type ListingLook = "highlight" | "normal" | "dim";
 
 export interface Settings {
-  theme: "glass" | "amethyst" | "minimal";
+  theme: Theme;
   themeMigrated: boolean;
   /** The former default look was moved to Stained Glass, once (settings.rs). */
   glassMigrated: boolean;
