@@ -6,7 +6,6 @@ import AdvancedCrafting from "./AdvancedCrafting.vue";
 import ItemView from "./ItemView.vue";
 import TradePanel from "./TradePanel.vue";
 import { click, createViewApp, ViewNode } from "./view-nodes";
-import { CRAFT_FAMILIES } from "../item/craft-catalogue";
 import { parseItem } from "../item/parser";
 import rareGloves from "../item/fixtures/rare-gloves.txt?raw";
 
@@ -35,7 +34,7 @@ const on = (nodes: ViewNode[]) => nodes.map((b) => b.hasClass("active") || Strin
 
 it("Advanced Crafting: the opposite omen goes off, an omen that does nothing can't be clicked", async () => {
   const { root, problems, close } = open(AdvancedCrafting as Component, { item: parseItem(rareGloves)!, units: ["exalted"] });
-  for (let i = 0; i < CRAFT_FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
+  for (const family of root.all("button", "family")) await click(family);
   await click(root.all("button", "method").find((b) => b.all("span", "text")[0]!.children[0]!.text.trim() === "Chaos Orb")!);
   const omens = () => root.all("button", "omen");
   const one = (word: string) => omens().find((b) => b.text.includes(word))!;

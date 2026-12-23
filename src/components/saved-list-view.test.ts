@@ -37,8 +37,8 @@ beforeEach(() => {
 
 const { default: AdvancedTrading } = await import("./AdvancedTrading.vue");
 const { default: CraftingView } = await import("./CraftingView.vue");
-const { readItem } = await import("../mod-data");
-const { CRAFT_FAMILIES } = await import("../item/craft-catalogue");
+const { modData, readItem } = await import("../mod-data");
+const { CRAFT_FAMILIES, craftMethods } = await import("../item/craft-catalogue");
 const flush = async () => { for (let i = 0; i < 6; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
 async function mount(component: unknown, props: object) {
   const root = new ViewNode("root");
@@ -63,7 +63,7 @@ const side = (root: ViewNode) => root.all("div", "side")[0]!;
 async function choose(root: ViewNode, name: string) {
   if (root.all("button", "all").length) await press(root, "all");
   for (const f of root.all("button", "family")) if (!f.props["aria-expanded"]) await click(f);
-  expect(root.all("button", "family")).toHaveLength(CRAFT_FAMILIES.length);
+  expect(root.all("button", "family")).toHaveLength(CRAFT_FAMILIES.filter((f) => craftMethods(modData).some((m) => m.family === f.id)).length);
   await click(root.all("button", "method").find((b) => b.all("span", "text")[0]!.children[0]!.text.trim() === name)!);
   await flush();
 }

@@ -1,13 +1,20 @@
 # Path of Exile 2 patch 1.0.1 (not published yet)
 
-- The new currency and items of patch 1.0.1 that the official trade site already lists can be searched and priced: Essence of the Sanguar, Bloodbound Essence, Mark of Silas, the Bat, Panther, Hawk and Stoat Idols, Toxic Residue, and the uniques that changed base. French and Spanish names come from the game's own files.
-- Reforging: the renamed Forgemarks are found on the exchange again.
+- Rings and amulets: the new values of increased Fire, Cold, Lightning, Chaos and Spell Damage. An item found before the patch keeps its tier, and a Divine Orb is simulated with the new values, as GGG's notes state.
+- Rings and amulets: chances follow what GGG announced (elemental and Chaos Damage on rings, Life Regeneration). They are marked "≈": GGG gives rounded figures. Cast Speed has no known weight, before or after the patch: "?".
+- New bases: Enriched Crimson Amulet and Enriched Bloodstone Amulet.
+- Crafting: Essence of the Sanguar and Bloodbound Essence with their guaranteed suffix, and the Bat Idol with its effects.
+- Reforging: the new modifiers of the Bloodvial of Eldra for shields, bucklers and foci, and the two of sceptres. The renamed Forgemarks are found on the exchange again.
+- Sceptres: the two Puppet Master suffixes.
+- Runeforging: Redbeak, Bluetongue, Greentusk, Edge of Confluence, Winter's Bite, Seske's Spoon, Viper's Pledge, Ancestral Arbalest, Caged Mammoth, Duskblight, Nightwalker and Aegis Aurora. Pragmatism gives its new level 65 base, and Exquisite Vest 340 Evasion without Energy Shield.
+- Prospero's Coins: the new values. A coin found before keeps its own.
 - Instilling: the recipes of patch 1.0.1, from GGG's own passive tree. Infinite Incantation and Harmony of Elements are added, Prospero's Pact has its new recipe and Explosives Expert its old one. Around twenty passive texts are updated.
+- Prices and search: the new items the official trade site lists, among them Mark of Silas, Toxic Residue, Scattered Fragments, Goldshaper, Gatecrasher and Zalatl's Ire. French and Spanish names where the game has them.
 - Crafting: what the exchange names before the game data describes it is listed as having no verified rule yet. It is no longer left out, or said not to be used on an item.
-- Crafting: when a patch changes the values of a modifier, an item found before keeps its tier, and a Divine Orb is simulated with the new values, as GGG's notes state.
-- Crafting: a chance worked out with weights from before the patch is marked "≈".
+- Texts of a few runes and Alloys no longer have two words stuck together.
 - Trade: prices with long decimals are rounded on screen only. The price sent and compared stays exact.
 - Wealth: patch 1.0.1 changed the look of the Currency tab. A notice asks to compare the counts with the game; an amount that can't be recognised is never saved.
+- Data built from an older game version no longer replaces newer data, even when it was built later.
 
 # NOW I HAVE A NEW SKIN HO-HO-HO
 

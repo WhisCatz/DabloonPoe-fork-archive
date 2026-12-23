@@ -585,7 +585,7 @@ const chanceTitle = computed(() => {
   if (possible.value && weightsEstimated(possible.value.baseName, data))
     lines.push(t("poe2db has no weights for this item class: estimated from the same mods on other items."));
   if (possible.value && weightsDated(possible.value.baseName, data))
-    lines.push(t("Approximate: the weights were read before poe2db followed the last game patch, which may have changed them."));
+    lines.push(t("Approximate: some of these weights are from before the last game patch. Where GGG's notes give the change, it is applied."));
   const incomplete = chances.value ? chances.value.incomplete : chancesBy.value!.some((c) => c.chances?.incomplete);
   if (incomplete) lines.push(t("Some modifiers have no known weight (?): the other chances are a little too high."));
   return lines.join("\n");

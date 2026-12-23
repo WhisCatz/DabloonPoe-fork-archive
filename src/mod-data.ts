@@ -40,7 +40,13 @@ function isUsable(d: unknown): d is Stamped {
   );
 }
 
-const isNewer = (d: Stamped) => d.generatedAt > modData.generatedAt;
+/** Newer than the data in use: of a later game version, or built later for the same one. A copy built later from
+ *  a source that hasn't followed the last patch yet would bring back what the patch changed. */
+export function isNewer(d: Pick<Stamped, "version" | "generatedAt">, than: Pick<Stamped, "version" | "generatedAt"> = modData): boolean {
+  const [a, b] = [d.version, than.version].map((v) => v.split(".").map((n) => Number.parseInt(n, 10) || 0)) as [number[], number[]];
+  for (let i = 0; i < Math.max(a.length, b.length); i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
+  return d.generatedAt > than.generatedAt;
+}
 
 /** Data built before relics were added keeps the relics of this version. */
 export function withRelics<T extends ModData>(d: T): T {

@@ -34,12 +34,14 @@ function open(copy: string) {
   if (problems.length) throw new Error(problems[0]);
   return { root, problems, close: () => app.unmount() };
 }
+/** Those with a method: the others aren't shown. */
+const FAMILIES = CRAFT_FAMILIES.filter((f) => craftMethods(modData).some((m) => m.family === f.id));
 const names = craftMethods(modData).map((m) => m.name).sort();
 
 it("every crafting method of the catalogue is in the view, one click from its family, and opens", async () => {
   const { root, problems, close } = open(rareGloves);
-  expect(root.all("button", "family")).toHaveLength(CRAFT_FAMILIES.length);
-  for (let i = 0; i < CRAFT_FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
+  expect(root.all("button", "family")).toHaveLength(FAMILIES.length);
+  for (let i = 0; i < FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
   const shown = root.all("button", "method").map((b) => b.all("span", "text")[0]!.children[0]!.text.trim());
   expect([...shown].sort()).toEqual(names);
   for (let i = 0; i < shown.length; i++) {
@@ -53,7 +55,7 @@ it("every crafting method of the catalogue is in the view, one click from its fa
 
 it.each([["magic", magicSword], ["normal", normalFlask], ["unique", uniqueBelt], ["waystone", rareWaystone], ["relic", normalRelic], ["currency", currency]])("the view lists every method on a %s item too", async (_, copy) => {
   const { root, problems, close } = open(copy);
-  for (let i = 0; i < CRAFT_FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
+  for (let i = 0; i < FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
   expect(root.all("button", "method")).toHaveLength(names.length);
   expect(problems).toEqual([]);
   close();
@@ -68,7 +70,7 @@ it("a method that removes a modifier gives no result until one is clicked on the
   const results = () => [...stage().all("button", "apply"), ...stage().all("button", "tier"), ...stage().all("button", "choice")];
   const all = async () => { const back = root.all("button", "all")[0]; if (back) await click(back); };
   const choose = async (name: string) => { await all(); await click(root.all("button", "method").find((b) => b.all("span", "text")[0]!.children[0]!.text.trim() === name)!); };
-  for (let i = 0; i < CRAFT_FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
+  for (let i = 0; i < FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
   let marking = 0;
   const usable = root.all("button", "method").filter((b) => !(b.props.class as string).includes("off")).map((b) => b.all("span", "text")[0]!.children[0]!.text.trim());
   for (const name of usable) {
@@ -168,7 +170,7 @@ it("a step is added, undone, and nothing changes the copied item", async () => {
 
 it("instils an amulet: by effect, by emotions, replaced, then undone", async () => {
   const { root, problems, close } = open(`Item Class: Amulets\nRarity: Rare\nTest Charm\nGold Amulet\n--------\nItem Level: 75\n--------\nAllocates Something New (enchant)\n--------\n{ Prefix Modifier "Virile" (Tier: 3) — Life }\n+92(85-99) to maximum Life`);
-  const family = root.all("button", "family")[CRAFT_FAMILIES.findIndex((f) => f.id === "instilling")]!;
+  const family = root.all("button", "family")[FAMILIES.findIndex((f) => f.id === "instilling")]!;
   await click(family);
   await click(root.all("button", "method")[0]!);
   const picker = () => root.all("div", "instil")[0]!;
@@ -196,7 +198,7 @@ it("instils an amulet: by effect, by emotions, replaced, then undone", async () 
 
 it("Artificer's Orb starts with the usual socket limit, which can be changed even when it refuses the orb", async () => {
   const { root, problems, close } = open(rareGloves.replace(/^Sockets:.*$/m, "Sockets: S "));
-  for (let i = 0; i < CRAFT_FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
+  for (let i = 0; i < FAMILIES.length; i++) await click(root.all("button", "family")[i]!);
   await click(root.all("button", "method").find((b) => b.all("span", "text")[0]!.children[0]!.text.trim() === "Artificer's Orb")!);
   const box = () => root.all("div", "assumptions")[0]!;
   const limit = () => box().all("input")[0]!;

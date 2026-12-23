@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSpanish, statKey } from "./build-spanish-data.mjs";
 import { fillNames, localNames } from "./game-names.mjs";
+import { isBeforePatch, keepMissing, patchedBases, patchedMods, patchedWeight, patchNames, PATCH_VERSION } from "./game-patch.mjs";
 import { rememberRanges, sameValues } from "./mod-history.mjs";
 import { loadTradeSite } from "./trade-site.mjs";
 
@@ -25,8 +26,8 @@ async function load(file) {
 }
 
 const version = (await load("version.txt").catch(() => "unknown")).trim();
-const mods = JSON.parse(await load("mods.min.json"));
-const baseItems = JSON.parse(await load("base_items.min.json"));
+const mods = patchedMods(JSON.parse(await load("mods.min.json")), version);
+const baseItems = patchedBases(JSON.parse(await load("base_items.min.json")), version);
 
 // Mod domains of PoE2 items with prefixes/suffixes: equipment ("item"), jewels ("misc"),
 // waystones ("area"), flasks and charms ("flask"), precursor tablets ("tablet"), Prospero's Coins
@@ -180,6 +181,7 @@ const TARGET_CLASSES = {
 
 const decodeHtml = (s) =>
   s
+    .replace(/<br\s*\/?>/g, " ")
     .replace(/<[^>]+>/g, "")
     .replace(/&amp;/g, "&")
     .replace(/&#0?39;|&apos;/g, "'")
@@ -381,9 +383,15 @@ async function loadWeights() {
     const key = `${m.kind}|${m.name}|${m.level}`;
     byName.set(key, [...(byName.get(key) ?? []), m]);
   }
+  /** What the previous build had for a modifier on a page. */
+  const previousWeight = (page, m) => {
+    const own = previous?.weights?.pages[page] ?? {};
+    return m.id in own ? own[m.id] : previous?.weights?.mods[m.id];
+  };
   const perPage = {};
   const baseToPage = {};
-  // Pages still showing the values a patch replaced: their weights are from before it too.
+  // Pages whose weights are, at least in part, from before the last patch: they still show the values it
+  // replaced, miss modifiers, or were corrected with what GGG's notes say.
   const dated = [];
   let matched = 0, unmatched = 0;
   for (const name of pages) {
@@ -413,10 +421,19 @@ async function loadWeights() {
         continue;
       }
       // A weight shown as the number 1 is unknown: null, so it doesn't fall back to the common one.
-      weights[found[0].id] = typeof x.DropChance === "string" ? Number(x.DropChance) : null;
+      const weight = typeof x.DropChance === "string" ? Number(x.DropChance) : null;
+      const announced = patchedWeight(name, found[0], weight);
+      weights[found[0].id] = announced ?? weight;
+      if (announced !== undefined) differ++;
       matched++;
       const { was } = changed.get(found[0].id);
       if (was && sameValues(decodeHtml(x.str.replace(/<br\s*\/?>/g, " ")), was)) differ++;
+    }
+    // Not on the pages without weights of their own: theirs come from the other pages (see `estimated`).
+    if (Object.values(weights).some((w) => w !== null) && !previous?.weights?.estimated?.includes(name)) {
+      const expected = usedMods.filter((m) => pageBases.some(([, b]) => spawnable(m, b)));
+      const kept = keepMissing(weights, expected, (m) => previousWeight(name, m));
+      if (kept > expected.length / 20) differ += kept;
     }
     if (differ) dated.push([name, differ]);
     perPage[name] = weights;
@@ -446,7 +463,7 @@ async function loadWeights() {
     const diff = Object.entries(weights).filter(([id, w]) => (common[id] ?? null) !== w);
     if (diff.length) overrides[name] = Object.fromEntries(diff);
   }
-  console.log(`poe2db pages from before the last patch: ${dated.map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`);
+  console.log(`poe2db pages with weights from before the last patch: ${dated.map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`);
   console.log(`poe2db weights: ${pages.length} pages, ${matched} matched, ${unmatched} not matched`);
   return { source: "poe2db", fetchedAt: new Date().toISOString(), mods: common, pages: overrides, bases: baseToPage, estimated, dated: dated.map(([name]) => name) };
 }
@@ -471,14 +488,15 @@ for (const [target, folder, before] of [[fr, "French", previous?.fr], [es, "Span
   } catch (e) {
     console.warn(`${folder} names not read (${e.message}): keeping the previous ones.`);
   }
+  if (names) for (const [en, local] of patchNames(folder, version)) if (!names.has(en)) names.set(en, local);
   fillNames(target, { names, previous: before, bases, wanted: (n) => n in exchange || n in omens || n in bases || essences.some((e) => e.name === n) });
 }
 
 const data = {
   // Bump when the shape of this file changes: installed apps only take files of their own schema.
   schema: 2,
-  source: "RePoE PoE2",
-  version,
+  source: isBeforePatch(version) ? `RePoE ${version}, GGG's notes and poe2db for` : "RePoE PoE2",
+  version: isBeforePatch(version) ? PATCH_VERSION : version,
   generatedAt: new Date().toISOString(),
   bases,
   mods: [...changed.values()],

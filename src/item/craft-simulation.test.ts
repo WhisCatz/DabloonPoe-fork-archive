@@ -431,7 +431,7 @@ Item Level: 80
     for (const m of methods)
       if (m.engine.by === "guaranteed") expect(methodTargets(m).map((x) => x.side)).toEqual(m.engine.essence.targets.map((x) => x.kind ?? "unknown"));
       else expect(methodTargets(m).every((x) => x.side === undefined)).toBe(true);
-    expect(methods.filter((m) => methodTargets(m).some((x) => x.side === "unknown")).map((m) => m.name).sort()).toEqual(["Celestial Alloy", "Essence of Delirium", "Essence of the Abyss", "Transcendent Alloy"]);
+    expect(methods.filter((m) => methodTargets(m).some((x) => x.side === "unknown")).map((m) => m.name).sort()).toEqual(["Essence of Delirium", "Essence of the Abyss", "Transcendent Alloy"]);
   });
   it("Sanguine Iron on the dagger: the results take the place of the marked modifiers", () => {
     const step = start("Sanguine Iron", stateOf(dagger)) as Marks;

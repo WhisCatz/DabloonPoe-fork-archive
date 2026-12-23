@@ -36,7 +36,7 @@ describe("the recipes", () => {
     const site = new Map(listed.map(([id, text]) => [Number(id.split("|")[1]), text]));
     expect([...site].filter(([skill, text]) => ours.get(skill) !== text)).toEqual([]);
     // Added by patch 1.0.1: the trade site lists them later than the tree.
-    expect([...ours.values()].filter((text) => ![...site.values()].includes(text) && !/Infinite Incantation|Harmony of Elements|Prospero's Pact/.test(text))).toEqual([]);
+    expect([...ours.values()].filter((text) => ![...site.values()].includes(text) && !/Infinite Incantation/.test(text))).toEqual([]);
     expect(INSTIL_PASSIVES).toHaveLength(963);
     expect(INSTILLING_SOURCE).toMatchObject({ version: "1.0.1", commit: expect.stringMatching(/^[0-9a-f]{40}$/), date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
   });

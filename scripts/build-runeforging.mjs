@@ -1,7 +1,8 @@
 import fs from 'node:fs/promises';
+import { isBeforePatch, patchedBases, patchedRecipes, PATCH_VERSION, trustedRecipes } from './game-patch.mjs';
 const get=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(20000)});if(!r.ok)throw Error(`${r.status} ${url}`);return r;};
 const version=(await(await get('https://repoe-fork.github.io/poe2/version.txt')).text()).trim();
-const bases=Object.values(await(await get('https://repoe-fork.github.io/poe2/base_items.min.json')).json());
+const bases=Object.values(patchedBases(await(await get('https://repoe-fork.github.io/poe2/base_items.min.json')).json(),version));
 const byName=new Map(bases.map(b=>[b.name,b]));
 const recipes=[],unsupported=[];
 const sources=['Verisium','Exceptional_Verisium','Revered_Starlit_Ore','Venerable_Starlit_Ore','Veridical_Starlit_Ore','Warding_Starlit_Ore'];
@@ -27,5 +28,9 @@ for(const page of sources){
  }
 }
 if(recipes.length<400)throw Error(`Only ${recipes.length} verified base transformations; review layout`);
-await fs.writeFile('src/data/runeforging.json',JSON.stringify({version,source:'https://poe2db.tw/us/Verisium',recipes,unsupported}));
-console.log(JSON.stringify({version,recipes:recipes.length,unique:recipes.filter(r=>r.inputUnique).length,ore:recipes.filter(r=>r.oreInput).length,unsupported:unsupported.length}));
+const previous=JSON.parse(await fs.readFile('src/data/runeforging.json','utf8'));
+const trusted=trustedRecipes(recipes,previous.recipes);
+if(trusted!==recipes)console.warn('poe2db names other bases than the recipes use: previous recipes kept.');
+const final=patchedRecipes(trusted,version);
+await fs.writeFile('src/data/runeforging.json',JSON.stringify({version:isBeforePatch(version)?PATCH_VERSION:version,source:'https://poe2db.tw/us/Verisium',recipes:final,unsupported:trusted===recipes?unsupported:previous.unsupported}));
+console.log(JSON.stringify({version,recipes:final.length,read:recipes.length,unique:recipes.filter(r=>r.inputUnique).length,ore:recipes.filter(r=>r.oreInput).length,unsupported:unsupported.length}));

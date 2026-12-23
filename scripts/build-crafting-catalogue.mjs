@@ -5,6 +5,7 @@
 //     d/catalog-<Category>.json (poe.ninja overviews, see crafting-coverage.mjs) and their date
 //     --snapshot YYYY-MM-DD
 import fs from "node:fs";
+import { patchedBases } from "./game-patch.mjs";
 const OUT = "src/data/crafting-catalogue.json";
 const SOURCE = "https://repoe-fork.github.io/poe2/base_items.min.json";
 const read = (file) => JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
@@ -36,7 +37,8 @@ const names = new Set([
 ]);
 
 const local = arg("--base-items");
-const items = Object.values(local ? read(local) : await fetch(SOURCE, { signal: AbortSignal.timeout(60000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${SOURCE}`)))));
+const version = await fetch(SOURCE.replace("base_items.min.json", "version.txt"), { signal: AbortSignal.timeout(60000) }).then((r) => (r.ok ? r.text() : Promise.reject(new Error(`${r.status} version.txt`))));
+const items = Object.values(patchedBases(local ? read(local) : await fetch(SOURCE, { signal: AbortSignal.timeout(60000) }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status} ${SOURCE}`)))), version.trim()));
 const plain = (text) => (text ?? "").replace(/\[([^\]|]*)\|([^\]]*)\]/g, "$2").replace(/\[([^\]]*)\]/g, "$1").replace(/\s*\r?\n\s*/g, " ").trim();
 const texts = new Map();
 for (const item of items) {

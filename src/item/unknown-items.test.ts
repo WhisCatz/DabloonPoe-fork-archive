@@ -51,15 +51,14 @@ describe("things a patch added before the data knows them", () => {
   });
 
   it("lists an essence or an idol only the exchange names, without saying it isn't used on an item", () => {
-    const exchange = { ...data.exchange, "Essence of Tomorrow": "e", "Tomorrow Essence": "f", "Tomorrow Idol": "i" };
+    const exchange = { ...data.exchange, "Essence of Tomorrow": "e", "Tomorrow Essence": "f", "Tomorrow Idol": "i", "Mark of Tomorrow": "m" };
     const methods = craftMethods({ ...data, exchange, generatedAt: "unknown-items" } as unknown as ModData);
     const of = (name: string) => methods.find((m) => m.name === name);
     for (const [name, family] of [["Essence of Tomorrow", "essences"], ["Tomorrow Essence", "essences"], ["Tomorrow Idol", "idols"]] as const) {
       expect(of(name)?.family).toBe(family);
       expect(of(name)?.engine).toMatchObject({ by: "none", why: expect.stringContaining("no verified rule") });
     }
-    // Added by 1.0.1, and nothing says yet what it does.
-    expect(of("Mark of Silas")).toMatchObject({ family: "new", engine: { by: "none", why: expect.stringContaining("no verified rule") } });
+    expect(of("Mark of Tomorrow")).toMatchObject({ family: "new", engine: { by: "none", why: expect.stringContaining("no verified rule") } });
     // A map fragment, not an augment.
     expect(of("Idol of Estazunti")?.family).toBe("other");
   });
