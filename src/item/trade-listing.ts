@@ -42,6 +42,9 @@ export function toListing(x: any, instant?: boolean): Listing {
   };
 }
 
+/** A price as shown: "1/3 divine" is 0.333, not 0.3333333333. Sorting and filters keep the exact amount. */
+export const shownAmount = (amount: number) => Number(amount.toFixed(amount < 1 ? 3 : 2)) || amount;
+
 /** Whether a listing is the user's own: `own` is "Name#1234" or "Name", from the options. */
 export function isOwnAccount(account: string, own: string | undefined): boolean {
   const mine = own?.trim().toLowerCase();

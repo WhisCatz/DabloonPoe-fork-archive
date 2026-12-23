@@ -8,7 +8,7 @@ import { modData, readItem } from "../mod-data";
 import { compareEffects, compareTotals, groupEffects } from "../item/compare-effects";
 import { gameName, itemModText, language, t } from "../i18n";
 import type { ItemSection } from "../settings";
-import { chaosChances, familyChances, familyKey, formatChance, mergeChances, tierShares, type Chances } from "../item/chances";
+import { chanceText, chaosChances, familyChances, familyKey, formatChance, mergeChances, tierShares, type Chances } from "../item/chances";
 import { affixSlots, canBeRare, changesLimits, isFractured, isSimpleCopy, type ParsedItem } from "../item/parser";
 import { weaponDps } from "../item/weapon";
 import { TOOLTIP_HIGHLIGHT } from "../tooltip";
@@ -23,6 +23,7 @@ import {
   findBaseName,
   isRelic,
   possibleMods,
+  weightsDated,
   weightsEstimated,
   type BaseProps,
   type ModFamily,
@@ -570,10 +571,8 @@ watch(
 );
 
 const chanceOf = (family: CombinedFamily, from: Chances | null | undefined = chances.value) => from?.families.get(familyKey(family));
-const chanceLabel = (family: CombinedFamily, from?: Chances | null) => {
-  const c = chanceOf(family, from);
-  return c?.chance === undefined ? "?" : (c.partial ? "≥ " : "") + formatChance(c.chance);
-};
+const chanceLabel = (family: CombinedFamily, from?: Chances | null) =>
+  chanceText(chanceOf(family, from), !!possible.value && weightsDated(possible.value.baseName, data));
 const chanceTitle = computed(() => {
   if (!chances.value && !chancesBy.value) return "";
   const lines = [
@@ -585,6 +584,8 @@ const chanceTitle = computed(() => {
     lines.push(t("Side with room: chance with an Exalted Orb. Full side: chance with a Chaos Orb (it removes a mod first)."));
   if (possible.value && weightsEstimated(possible.value.baseName, data))
     lines.push(t("poe2db has no weights for this item class: estimated from the same mods on other items."));
+  if (possible.value && weightsDated(possible.value.baseName, data))
+    lines.push(t("Approximate: the weights were read before poe2db followed the last game patch, which may have changed them."));
   const incomplete = chances.value ? chances.value.incomplete : chancesBy.value!.some((c) => c.chances?.incomplete);
   if (incomplete) lines.push(t("Some modifiers have no known weight (?): the other chances are a little too high."));
   return lines.join("\n");

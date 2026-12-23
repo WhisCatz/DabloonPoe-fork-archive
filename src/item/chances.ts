@@ -105,6 +105,10 @@ export function tierShares(family: ModFamily): Map<number, number> {
   return new Map(family.tiers.filter((t) => t.weight !== undefined && total > 0).map((t) => [t.tier, t.weight! / total]));
 }
 
+/** A family's chance as shown: "≥" when some tiers have no known weight, "≈" when the weights are older than the last patch. */
+export const chanceText = (c: FamilyChance | undefined, dated = false) =>
+  c?.chance === undefined ? "?" : (c.partial ? "≥ " : dated ? "≈ " : "") + formatChance(c.chance);
+
 export function formatChance(chance: number): string {
   const percent = chance * 100;
   if (percent >= 9.95) return `${Math.round(percent)} %`;

@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSpanish, statKey } from "./build-spanish-data.mjs";
 import { fillNames, localNames } from "./game-names.mjs";
+import { rememberRanges, sameValues } from "./mod-history.mjs";
 import { loadTradeSite } from "./trade-site.mjs";
 
 const REPOE_URL = "https://repoe-fork.github.io/poe2";
@@ -382,6 +383,8 @@ async function loadWeights() {
   }
   const perPage = {};
   const baseToPage = {};
+  // Pages whose modifiers have other values than the game data: poe2db hasn't followed the patch yet.
+  const dated = [];
   let matched = 0, unmatched = 0;
   for (const name of pages) {
     await sleep(1000);
@@ -397,6 +400,7 @@ async function loadWeights() {
     );
     if (!pageBases.length) continue;
     const weights = {};
+    let differ = 0;
     for (const x of lists.normal) {
       const kind = x.ModGenerationTypeID === "1" ? "prefix" : x.ModGenerationTypeID === "2" ? "suffix" : null;
       let found = (byName.get(`${kind}|${x.Name}|${x.Level}`) ?? []).filter((m) =>
@@ -411,7 +415,9 @@ async function loadWeights() {
       // A weight shown as the number 1 is unknown: null, so it doesn't fall back to the common one.
       weights[found[0].id] = typeof x.DropChance === "string" ? Number(x.DropChance) : null;
       matched++;
+      if (!sameValues(decodeHtml(x.str.replace(/<br\s*\/?>/g, " ")), found[0].text)) differ++;
     }
+    if (differ) dated.push([name, differ]);
     perPage[name] = weights;
     for (const [baseName] of pageBases) baseToPage[baseName] ??= name;
   }
@@ -439,8 +445,9 @@ async function loadWeights() {
     const diff = Object.entries(weights).filter(([id, w]) => (common[id] ?? null) !== w);
     if (diff.length) overrides[name] = Object.fromEntries(diff);
   }
+  console.log(`poe2db pages with other values than the game data: ${dated.map(([name, n]) => `${name} ${n}`).join(", ") || "none"}`);
   console.log(`poe2db weights: ${pages.length} pages, ${matched} matched, ${unmatched} not matched`);
-  return { source: "poe2db", fetchedAt: new Date().toISOString(), mods: common, pages: overrides, bases: baseToPage, estimated };
+  return { source: "poe2db", fetchedAt: new Date().toISOString(), mods: common, pages: overrides, bases: baseToPage, estimated, dated: dated.map(([name]) => name) };
 }
 
 let weights;
@@ -471,7 +478,7 @@ const data = {
   version,
   generatedAt: new Date().toISOString(),
   bases,
-  mods: usedMods,
+  mods: rememberRanges(usedMods, previous?.mods),
   corruptions: usedCorruptions,
   desecrated: usedDesecrated,
   bloodforged: usedBloodforged,

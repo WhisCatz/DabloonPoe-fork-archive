@@ -12,7 +12,7 @@ import { t } from "../i18n";
 import { hasScores, listingLinePoints, listingScore, verdict, type ItemRules } from "../item/item-rules";
 import { age, currencyIcon, currencyName } from "../item/listing";
 import type { ListingItem } from "../item/listing-item";
-import { sellerQuery, type Listing } from "../item/trade-listing";
+import { sellerQuery, shownAmount, type Listing } from "../item/trade-listing";
 import { tradeUrl } from "../item/trade";
 import { travelState, watchTravel } from "../travel";
 
@@ -69,7 +69,7 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
     <template v-for="l in listings" :key="l.id">
     <tr :class="{ open: opened[l.id], ...scoreClass(l) }" :style="scoreStyle(l)">
       <td v-if="showScores" class="score" :title="verdictOf(l) ? `${t(verdictOf(l)!.label)} · ${t('Gear score of this listing, by your item check points')}` : t('Gear score of this listing, by your item check points')">{{ scoreOf(l) ?? "–" }}</td>
-      <td class="amount">{{ l.amount ?? "–" }}</td>
+      <td class="amount" :title="l.amount === undefined || shownAmount(l.amount) === l.amount ? undefined : String(l.amount)">{{ l.amount === undefined ? "–" : shownAmount(l.amount) }}</td>
       <td class="currency">
         <template v-if="l.amount === undefined">{{ t("No price") }}</template>
           <template v-else><img v-if="currencyIcon(l.currency)" :src="currencyIcon(l.currency)" alt="" />{{ currencyName(l.currency) }}</template>

@@ -11,7 +11,7 @@ import { gameName, itemModText, language, t } from "../i18n";
 import { craftingText } from "../crafting-text";
 import { priceLabel, prices, valueLabel } from "../prices";
 import { affixSlots, type ParsedItem } from "../item/parser";
-import { familyChances, familyKey, formatChance } from "../item/chances";
+import { chanceText, familyChances, familyKey, formatChance } from "../item/chances";
 import { currencyById, iconByName, omenIdle, toggledOmens, withOmen } from "../item/currency";
 import {
   anvilRecipes, CATALOGUE, CRAFT_FAMILIES, craftContext, craftMethods, freeSlots, INSTILLING, methodOmens, methodStatus, methodTargets, omenTargets, RUNEFORGING, searchMethods,
@@ -20,7 +20,7 @@ import {
 import { activeOmens, craftDrafts, craftSessions, currentState, INSTIL_REPLACES, newSession, startCraft, stepsCost, type CraftLog, type CraftSession, type CraftStage } from "../item/craft-simulation";
 import { workOf } from "../item/item-work";
 import { INSTILLING_EMOTIONS, localInstilled, type InstilPassive } from "../item/instilling";
-import type { ModFamily, ModTier } from "../item/possible-mods";
+import { weightsDated, type ModFamily, type ModTier } from "../item/possible-mods";
 import type { UtilityAssumptions } from "../item/utility-crafting";
 import type { CraftDraft } from "../item/saved-work";
 
@@ -210,8 +210,7 @@ const familyLists = computed(() => {
   if (s?.type !== "family") return [];
   const chances = props.showChances && s.weighted ? familyChances([...s.prefixes, ...s.suffixes]) : null;
   const chance = (f: ModFamily) => {
-    const c = chances?.families.get(familyKey(f));
-    return !chances ? "" : c?.chance === undefined ? "?" : `${c.partial ? "≥ " : ""}${formatChance(c.chance)}`;
+    return !chances ? "" : chanceText(chances.families.get(familyKey(f)), !!ctx.value.baseName && weightsDated(ctx.value.baseName, modData));
   };
   return [
     { title: "Prefixes", rows: s.prefixes },

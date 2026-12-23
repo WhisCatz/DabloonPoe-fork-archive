@@ -11,7 +11,7 @@ import {
 } from "./craft-method-goal";
 import { boneFor, type CurrencyOutcome } from "./currency";
 import { isDesecrated, isFractured, isUnrevealed, maxAffixes, type ParsedItem } from "./parser";
-import type { AffixKind, ModData } from "./possible-mods";
+import { currentRanges, type AffixKind, type ModData } from "./possible-mods";
 
 /** Marks the texts shown through t(): i18n-sources.test.ts reads them. */
 const say = (text: string) => text;
@@ -152,7 +152,7 @@ export function planMethod(item: ParsedItem, goal: MethodGoal, data: ModData): M
   /** Before the fracture only: a Divine Orb leaves Fractured values. */
   function divine(): PlanAction | undefined {
     if (got.big1 === undefined || isFractured(item.mods[got.big1]!) || !outcomeOf(item, "Divine Orb")) return undefined;
-    const highest = atHighest(item.mods[got.big1]!.lines);
+    const highest = atHighest(currentRanges(item, data)[got.big1]!);
     if (highest) return undefined;
     return act("Divine Orb", [], { note: highest === undefined
       ? said(say("The value of BIG MOD 1 isn't known here. If it isn't the highest in the game, reroll it before the fracture: a Divine Orb no longer changes it afterwards."))
