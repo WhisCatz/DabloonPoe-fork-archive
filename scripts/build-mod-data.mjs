@@ -495,7 +495,7 @@ for (const [target, folder, before] of [[fr, "French", previous?.fr], [es, "Span
 const data = {
   // Bump when the shape of this file changes: installed apps only take files of their own schema.
   schema: 2,
-  source: isBeforePatch(version) ? `RePoE ${version}, GGG's notes and poe2db for` : "RePoE PoE2",
+  source: isBeforePatch(version) ? `RePoE ${version} + GGG/poe2db` : "RePoE PoE2",
   version: isBeforePatch(version) ? PATCH_VERSION : version,
   generatedAt: new Date().toISOString(),
   bases,
