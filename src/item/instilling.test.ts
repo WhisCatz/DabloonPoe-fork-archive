@@ -30,22 +30,37 @@ function instil(state: CraftState, name: string) {
 const start = (copy: string) => newSession(readItem(copy)!).start;
 
 describe("the recipes", () => {
-  it("are the 960 passives the trade site lists as instilled, and no other", () => {
+  it("are the 963 passives of GGG's tree, and every one the trade site lists as instilled", () => {
     const listed = TRADE_DATA.stats.filter(([id, , groups]) => id.startsWith("stat_2954116742|") && groups.some((g) => TRADE_DATA.statGroups[g]!.id === "enchant"));
-    expect(new Map(INSTIL_PASSIVES.map((p) => [p.skill, `Allocates ${p.name}`]))).toEqual(new Map(listed.map(([id, text]) => [Number(id.split("|")[1]), text])));
-    expect(INSTIL_PASSIVES).toHaveLength(960);
-    expect(INSTILLING_SOURCE).toMatchObject({ version: "1.0.0", commit: expect.stringMatching(/^[0-9a-f]{40}$/), date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
+    const ours = new Map(INSTIL_PASSIVES.map((p) => [p.skill, `Allocates ${p.name}`]));
+    const site = new Map(listed.map(([id, text]) => [Number(id.split("|")[1]), text]));
+    expect([...site].filter(([skill, text]) => ours.get(skill) !== text)).toEqual([]);
+    // Added by patch 1.0.1: the trade site lists them later than the tree.
+    expect([...ours.values()].filter((text) => ![...site.values()].includes(text) && !/Infinite Incantation|Harmony of Elements|Prospero's Pact/.test(text))).toEqual([]);
+    expect(INSTIL_PASSIVES).toHaveLength(963);
+    expect(INSTILLING_SOURCE).toMatchObject({ version: "1.0.1", commit: expect.stringMatching(/^[0-9a-f]{40}$/), date: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) });
   });
   it("each have an effect and three known emotions, in an order no other passive has", () => {
     expect(INSTIL_PASSIVES.filter((p) => !p.effect.trim() || /[[\]|]/.test(p.effect)).map((p) => p.name)).toEqual([]);
     expect(INSTIL_PASSIVES.filter((p) => p.emotions.length !== 3 || p.emotions.some((e) => !e)).map((p) => p.name)).toEqual([]);
-    expect(new Set(INSTIL_PASSIVES.map((p) => p.emotions.join())).size).toBe(960);
+    expect(new Set(INSTIL_PASSIVES.map((p) => p.emotions.join())).size).toBe(963);
     expect(INSTIL_PASSIVES.filter((p) => withEmotions(p.emotions).length !== 1).map((p) => p.name)).toEqual([]);
   });
   it("only use emotions the game says instil amulets, and all of them", () => {
     const said = craftMethods(modData).filter((m) => /Instil Amulets/.test(m.directions ?? "")).map((m) => m.name);
     expect([...INSTILLING_EMOTIONS].sort()).toEqual(said.sort());
     expect(new Set(INSTIL_PASSIVES.flatMap((p) => p.emotions))).toEqual(new Set(INSTILLING_EMOTIONS));
+  });
+  it("follow patch 1.0.1: new passives, and the changed effects", () => {
+    expect(passive("Infinite Incantation")).toMatchObject({ emotions: ["Liquid Despair", "Diluted Liquid Ire", "Diluted Liquid Guilt"], effect: "6% increased Cast Speed per Spell Echoed Recently, up to 30%" });
+    expect(passive("Harmony of Elements").emotions).toEqual(["Liquid Despair", "Diluted Liquid Guilt", "Liquid Paranoia"]);
+    expect(passive("Explosives Expert").effect).toBe("15% reduced Trap Detonation Time\n40% increased Critical Damage Bonus with Traps");
+    expect(passive("Potent Incantation").effect).toBe("25% increased Spell Damage\n25% increased Mana Cost Efficiency while on Low Mana");
+    expect(passive("Adaptive Skin").effect).toMatch(/^\+2% /);
+    expect(passive("Burnout").effect).toContain("+1 to Level of all Fire Skills");
+    expect(passive("Firestarter").effect).toContain("-15% to Fire Resistance");
+    for (const [name, kind] of [["Flamewalker", "Fire"], ["Frostwalker", "Cold"], ["Stormwalker", "Lightning"]] as const)
+      expect(passive(name).effect).toContain(`5% reduced Movement Speed Penalty from using ${kind} Skills while moving`);
   });
   it("stay small", () => expect(JSON.stringify(raw).length).toBeLessThan(200_000));
 });

@@ -10,9 +10,9 @@ import { GGG_USER_AGENT } from "./user-agent.mjs";
 
 const REPO = "grindinggear/poe2-skilltree-export";
 // To update: the last commit of the repository, its date and its tag.
-const COMMIT = "73854d1d3484e99dac5a4f82f3b6e0ab9ee45c18";
-const DATE = "2026-12-11";
-const VERSION = "1.0.0";
+const COMMIT = "1a72b08b75823aae3110523a81f164a99511e7e7";
+const DATE = "2026-12-23";
+const VERSION = "1.0.1";
 const ALLOCATES = "enchant.stat_2954116742|";
 const folder = process.argv[2];
 
@@ -49,12 +49,21 @@ const index = (id) => emotions.findIndex((name) => name.replaceAll(" ", "") === 
 const problems = [
   ...emotions.filter((name) => !name.includes(" ")).map((id) => `unknown emotion ${id}`),
   ...nodes.filter((n) => n.recipe.length !== 3).map((n) => `${n.name}: ${n.recipe.length} emotions`),
-  ...nodes.filter((n) => english.get(n.skill) !== n.name).map((n) => `${n.name}: ${english.get(n.skill)} on the trade site`),
+  ...nodes.filter((n) => english.has(n.skill) && english.get(n.skill) !== n.name).map((n) => `${n.name}: ${english.get(n.skill)} on the trade site`),
   ...[...english].filter(([skill]) => !nodes.some((n) => n.skill === skill)).map(([, name]) => `${name}: no recipe`),
 ];
+// After a patch the trade site lists a new passive only later: GGG's recipe is enough to show it.
+const unlisted = nodes.filter((n) => !english.has(n.skill)).map((n) => n.name);
+if (unlisted.length > 10) problems.push(`${unlisted.length} passives missing on the trade site`);
+if (unlisted.length) console.warn(`Not on the trade site yet: ${unlisted.join(", ")}`);
 if (problems.length) throw new Error(problems.join("\n"));
 
-const local = (map, n) => { const name = map.get(n.skill); return name && name !== n.name ? name : 0; };
+// A passive moved on the tree has another number: until the site lists it, its known names are kept.
+const before = JSON.parse(await readFile(new URL("../src/data/instilling.json", import.meta.url), "utf8")).passives;
+const local = (map, n, column) => {
+  const name = map.get(n.skill) ?? before.find((p) => p[1] === n.name)?.[column];
+  return name && name !== n.name ? name : 0;
+};
 const data = {
   source: `https://github.com/${REPO}`,
   version: VERSION,
@@ -64,7 +73,7 @@ const data = {
   fetchedAt: new Date().toISOString().slice(0, 10),
   emotions,
   // [skill, name, effect, the three emotions, French name, Spanish name, 1: not on the tree]
-  passives: nodes.map((n) => [n.skill, n.name, n.stats.map(plain).join("\n"), n.recipe.map(index), local(french, n), local(spanish, n), n.isBlighted ? 1 : 0]),
+  passives: nodes.map((n) => [n.skill, n.name, n.stats.map(plain).join("\n"), n.recipe.map(index), local(french, n, 4), local(spanish, n, 5), n.isBlighted ? 1 : 0]),
 };
 // One passive a line: readable changes.
 const json = JSON.stringify(data, null, 1).replace(/"passives": \[[\s\S]*\]/, () => `"passives": [\n${data.passives.map((p) => JSON.stringify(p)).join(",\n")}\n]`);
