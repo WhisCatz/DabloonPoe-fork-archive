@@ -6,7 +6,7 @@
 - Crafting: Essence of the Sanguar and Bloodbound Essence with their guaranteed suffix, and the Bat Idol with its effects.
 - Reforging: the new modifiers of the Bloodvial of Eldra for shields, bucklers and foci, and the two of sceptres. The renamed Forgemarks are found on the exchange again.
 - Sceptres: the two Puppet Master suffixes.
-- Runeforging: Redbeak, Bluetongue, Greentusk, Edge of Confluence, Winter's Bite, Seske's Spoon, Viper's Pledge, Ancestral Arbalest, Caged Mammoth, Duskblight, Nightwalker and Aegis Aurora. Pragmatism gives its new level 65 base, and Exquisite Vest 340 Evasion without Energy Shield.
+- Runeforging: Redbeak, Bluetongue, Greentusk, Edge of Confluence, Winter's Bite, Seske's Spoon, Viper's Pledge, Ancestral Arbalest, Caged Mammoth, Duskblight, Nightwalker, Aegis Aurora, The Wanderer, Sorrowshroud, Abyssus, The Hallowed Monarch, Dreamer's Benediction, The Leviathan, The Fallen Formation and The Honoured Dead. Zerphi's Serape gives a Runemastered Reckoner Jacket. Pragmatism gives its new level 65 base, and Exquisite Vest 340 Evasion without Energy Shield.
 - Prospero's Coins: the new values. A coin found before keeps its own.
 - Instilling: the recipes of patch 1.0.1, from GGG's own passive tree. Infinite Incantation and Harmony of Elements are added, Prospero's Pact has its new recipe and Explosives Expert its old one. Around twenty passive texts are updated.
 - Prices and search: the new items the official trade site lists, among them Mark of Silas, Toxic Residue, Scattered Fragments, Goldshaper, Gatecrasher and Zalatl's Ire. French and Spanish names where the game has them.

@@ -863,6 +863,173 @@
      "max": 16
     }
    }
+  },
+  "Patch101RunemasteredReckonerJacket": {
+   "domain": "item",
+   "item_class": "Body Armour",
+   "name": "Runemastered Reckoner Jacket",
+   "release_state": "released",
+   "tags": [
+    "dex_int_armour",
+    "runeforged",
+    "body_armour",
+    "armour",
+    "default"
+   ],
+   "drop_level": 65,
+   "implicits": [],
+   "properties": {
+    "evasion": {
+     "min": 223,
+     "max": 223
+    },
+    "energy_shield": {
+     "min": 68,
+     "max": 68
+    }
+   }
+  },
+  "Patch101RunemasteredAsceticGarb": {
+   "domain": "item",
+   "item_class": "Body Armour",
+   "name": "Runemastered Ascetic Garb",
+   "release_state": "released",
+   "tags": [
+    "dex_int_armour",
+    "runeforged",
+    "body_armour",
+    "armour",
+    "default"
+   ],
+   "drop_level": 65,
+   "implicits": [],
+   "properties": {
+    "evasion": {
+     "min": 211,
+     "max": 211
+    },
+    "energy_shield": {
+     "min": 64,
+     "max": 64
+    }
+   }
+  },
+  "Patch101RunemasteredGoliathGreathelm": {
+   "domain": "item",
+   "item_class": "Helmet",
+   "name": "Runemastered Goliath Greathelm",
+   "release_state": "released",
+   "tags": [
+    "str_armour",
+    "runeforged",
+    "helmet",
+    "armour",
+    "default"
+   ],
+   "drop_level": 65,
+   "implicits": [],
+   "properties": {
+    "armour": {
+     "min": 260,
+     "max": 260
+    }
+   }
+  },
+  "Patch101RunemasteredLavishCrown": {
+   "domain": "item",
+   "item_class": "Helmet",
+   "name": "Runemastered Lavish Crown",
+   "release_state": "released",
+   "tags": [
+    "str_int_armour",
+    "runeforged",
+    "helmet",
+    "armour",
+    "default"
+   ],
+   "drop_level": 65,
+   "implicits": [],
+   "properties": {
+    "armour": {
+     "min": 54,
+     "max": 54
+    },
+    "energy_shield": {
+     "min": 15,
+     "max": 15
+    }
+   }
+  },
+  "Patch101RunemasteredChieftainCuirass": {
+   "domain": "item",
+   "item_class": "Body Armour",
+   "name": "Runemastered Chieftain Cuirass",
+   "release_state": "released",
+   "tags": [
+    "str_armour",
+    "runeforged",
+    "body_armour",
+    "armour",
+    "default"
+   ],
+   "drop_level": 65,
+   "implicits": [],
+   "properties": {
+    "armour": {
+     "min": 297,
+     "max": 297
+    }
+   }
+  },
+  "Patch101RunemasteredLamellarMail": {
+   "domain": "item",
+   "item_class": "Body Armour",
+   "name": "Runemastered Lamellar Mail",
+   "release_state": "released",
+   "tags": [
+    "str_dex_armour",
+    "runeforged",
+    "body_armour",
+    "armour",
+    "default"
+   ],
+   "drop_level": 65,
+   "implicits": [],
+   "properties": {
+    "armour": {
+     "min": 177,
+     "max": 177
+    },
+    "evasion": {
+     "min": 161,
+     "max": 161
+    }
+   }
+  },
+  "Patch101RunemasteredClosedHelm": {
+   "domain": "item",
+   "item_class": "Helmet",
+   "name": "Runemastered Closed Helm",
+   "release_state": "released",
+   "tags": [
+    "str_dex_armour",
+    "runeforged",
+    "helmet",
+    "armour",
+    "default"
+   ],
+   "drop_level": 55,
+   "implicits": [],
+   "properties": {
+    "armour": {
+     "min": 115,
+     "max": 115
+    },
+    "evasion": {
+     "min": 104,
+     "max": 104
+    }
+   }
   }
  },
  "names": {
@@ -881,7 +1048,13 @@
    "Runemastered Maji Platemail": "Harnois maji runomaîtrisé",
    "Runemastered Bold Sabatons": "Solerets massifs runomaîtrisés",
    "Runemastered Frayed Shoes": "Chaussures usées runomaîtrisées",
-   "Runemastered Deified Crest Shield": "Écu déifié runomaîtrisé"
+   "Runemastered Deified Crest Shield": "Écu déifié runomaîtrisé",
+   "Runemastered Ascetic Garb": "Tenue d'ascète runomaîtrisée",
+   "Runemastered Goliath Greathelm": "Heaume de goliath runomaîtrisé",
+   "Runemastered Lavish Crown": "Couronne somptueuse runomaîtrisée",
+   "Runemastered Chieftain Cuirass": "Cuirasse de chef tribal runomaîtrisée",
+   "Runemastered Lamellar Mail": "Cotte de mailles lamellaire runomaîtrisée",
+   "Runemastered Closed Helm": "Casque fermé runomaîtrisé"
   },
   "Spanish": {
    "Enriched Crimson Amulet": "Amuleto carmesí enriquecido",
@@ -898,7 +1071,13 @@
    "Runemastered Maji Platemail": "Peto de placas maji perfeccionado con runas",
    "Runemastered Bold Sabatons": "Escarpes gruesos perfeccionados con runas",
    "Runemastered Frayed Shoes": "Zapatos raídos perfeccionados con runas",
-   "Runemastered Deified Crest Shield": "Escudo heráldico endiosado perfeccionado con runas"
+   "Runemastered Deified Crest Shield": "Escudo heráldico endiosado perfeccionado con runas",
+   "Runemastered Ascetic Garb": "Traje de ascético perfeccionado con runas",
+   "Runemastered Goliath Greathelm": "Gran yelmo de goliat perfeccionado con runas",
+   "Runemastered Lavish Crown": "Corona lujosa perfeccionada con runas",
+   "Runemastered Chieftain Cuirass": "Coraza de jefe de guerra perfeccionada con runas",
+   "Runemastered Lamellar Mail": "Cota de malla lamelar perfeccionada con runas",
+   "Runemastered Closed Helm": "Yelmo cerrado perfeccionado con runas"
   }
  },
  "weights": [

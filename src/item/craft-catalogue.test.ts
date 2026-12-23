@@ -71,7 +71,7 @@ describe("every crafting method can be reached", () => {
   it("says what every entry does or why it isn't simulated", () => {
     const silent = methods.filter((m) => m.engine.by === "none" && !m.engine.why);
     expect(silent).toEqual([]);
-    expect(anvilRecipes()).toHaveLength(772);
+    expect(anvilRecipes()).toHaveLength(780);
   });
 });
 
