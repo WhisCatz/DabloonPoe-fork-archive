@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 // @ts-expect-error Node-only: the test reads the stylesheets from disk
 import { readFileSync, readdirSync } from "node:fs";
-import { applyStartupTheme, applyTheme, normalizeTheme, THEME_CACHE_KEY } from "./theme";
+import { applyStartupTheme, applyTheme, normalizeTheme, THEME_CACHE_KEY, THEMES as NAMES } from "./theme";
 import { applyChanges, applyTextColors, chosenBestColor, chosenColor, DEFAULT_TEXT_COLORS } from "./settings";
 import { CALM_PANE, contrast, LIT_PANE, luminance, MIN_CONTRAST, RAISED_PANE, readable } from "./readable-color";
 
@@ -9,6 +9,7 @@ import { CALM_PANE, contrast, LIT_PANE, luminance, MIN_CONTRAST, RAISED_PANE, re
 const read = (file: string): string => readFileSync(new URL(file, import.meta.url), "utf8");
 const themeCss = read("./theme.css");
 const glassCss = read("./glass.css");
+const slateCss = read("./slate.css");
 const vues: string[] = ["./components/", "./views/"].flatMap((dir) => (readdirSync(new URL(dir, import.meta.url)) as string[]).filter((f) => f.endsWith(".vue")).map((f) => dir + f));
 const styleOf = (file: string) => [...read(file).matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
 
@@ -20,7 +21,7 @@ function colours(theme?: string): Record<string, string> {
   const list = (css: string) => Object.fromEntries([...css.matchAll(/--([\w-]+): (#[0-9a-f]{6})\b/g)].map((m) => [m[1], m[2]]));
   return { ...list(block(":root")), ...(theme ? list(block(`:root[data-theme="${theme}"]`)) : {}) };
 }
-const THEMES = [undefined, "amethyst", "minimal"];
+const THEMES = [undefined, "slate", "amethyst", "minimal"];
 const ROLES = ["defence", "implicit", "prefix", "suffix", "plain"];
 
 describe("theme persistence", () => {
@@ -28,7 +29,7 @@ describe("theme persistence", () => {
   it("switches repeatedly; Stained glass is the page without any attribute", () => {
     const dataset: Record<string, string> = {};
     root(dataset);
-    for (const theme of ["amethyst", "minimal", "amethyst"]) {
+    for (const theme of ["amethyst", "slate", "minimal", "slate", "amethyst"]) {
       applyTheme(theme);
       expect(dataset).toEqual({ theme });
     }
@@ -65,7 +66,8 @@ describe("theme persistence", () => {
   });
   it("defaults missing and unknown values to Stained glass, and keeps the others", () => {
     for (const value of [undefined, null, "", "future", "original", "obsidian"]) expect(normalizeTheme(value)).toBe("glass");
-    for (const value of ["glass", "amethyst", "minimal"]) expect(normalizeTheme(value)).toBe(value);
+    expect(NAMES).toEqual(["glass", "slate", "amethyst", "minimal"]);
+    for (const value of NAMES) expect(normalizeTheme(value)).toBe(value);
   });
   it("keeps the migration markers, notes and colours when the theme changes", () => {
     const before = { theme: "minimal", themeMigrated: true, glassMigrated: true, noteDetails: [{ color: "#123456" }], textColors: { currentMods: "#abcdef" } };
@@ -80,7 +82,7 @@ describe("one shared style", () => {
     for (const file of vues) expect(styleOf(file).match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi), file).toBeNull();
   });
   it("only uses variables that exist", () => {
-    const known = new Set([...`${themeCss}${glassCss}`.matchAll(/(?:@property |[\s{;])--([\w-]+)/g)].map((m) => m[1]));
+    const known = new Set([...`${themeCss}${glassCss}${slateCss}`.matchAll(/(?:@property |[\s{;])--([\w-]+)/g)].map((m) => m[1]));
     for (const file of vues) {
       const text = read(file);
       for (const m of text.matchAll(/["'\s{;]--([\w-]+)["']?:/g)) known.add(m[1]);
@@ -91,8 +93,22 @@ describe("one shared style", () => {
     const rest = themeCss.split(':root[data-theme="amethyst"] {')[1];
     for (const m of rest.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([\w-]+):\s/g)) expect(m[1]).toMatch(/^--/);
   });
+  it("keeps the stone, and every rule about it, inside the slate theme", () => {
+    const bare = slateCss.replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    expect(bare.startsWith(':root[data-theme="slate"] {')).toBe(true);
+    // One block from the first line to the last: nothing outside it can reach another theme.
+    let depth = 0;
+    const closes = [...bare].flatMap((c, i) => (c === "{" ? (depth++, []) : c === "}" && --depth === 0 ? [i] : []));
+    expect(closes).toEqual([bare.length - 1]);
+    for (const css of [themeCss, glassCss, ...vues.map(styleOf)]) expect(css).not.toContain("assets/slate/");
+  });
+  it("draws every theme in the picker, with no picture to load", () => {
+    const picker = read("./components/ThemePicker.vue");
+    for (const name of NAMES) expect(picker).toMatch(new RegExp(`\\n  ${name}: \\{ lead:`));
+    expect(picker).not.toMatch(/<img|url\(/);
+  });
   it("stays light: no blur, no endless animation, nothing loaded from the internet", () => {
-    const css = [themeCss, glassCss, read("./fonts.css"), ...vues.map(styleOf)].join("\n");
+    const css = [themeCss, glassCss, slateCss, read("./fonts.css"), ...vues.map(styleOf)].join("\n");
     expect(css).not.toMatch(/blur\(|infinite|url\(["']?https?:/);
   });
 });

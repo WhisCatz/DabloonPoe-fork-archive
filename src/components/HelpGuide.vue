@@ -22,7 +22,7 @@ const features = computed<Feature[]>(() => {
   const s = props.settings;
   const keys = s?.shortcuts;
   const list: (Feature | false)[] = [
-    { icon: "palette", name: "Theme", noKey: true, text: "Choose Stained glass (default), Amethyst and gold, or Minimal in Options > Language and window. The theme is saved for all windows; screen note styles and the colours you chose are preserved." },
+    { icon: "palette", name: "Theme", noKey: true, text: "Choose Stained glass (default), Slate and gold (sober: dark stone, thin gold lines), Amethyst and gold, or Minimal in Options > Language and window. The theme is saved for all windows; screen note styles and the colours you chose are preserved." },
     { icon: "notebook-pen", name: "Notepad", key: keys?.notepad, text: "Choose title, format and screen style before saving. New notes start with transparent backgrounds. Save plain text, bullets or tasks locally, each with a title; deleting a note asks for confirmation. Pin styled screen notes, with or without their title; drag or resize them while the main menu is focused; otherwise they lock and let clicks pass through." },
     { icon: "coins", name: "Wealth", noKey: true, text: "Send /played returns to Wealth with its result while the game remains in front. Refresh stays a separate click." },
     {

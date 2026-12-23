@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.40
+
+**A quieter theme: Slate and gold**
+
+- New theme, Slate and gold, for players who find Stained glass too colourful: dark slate with thin gold lines.
+- Choose it in Options → Language and window → Theme. Stained glass stays the default.
+
 ## 0.3.39
 
 **NOW I HAVE A NEW SKIN HO-HO-HO**

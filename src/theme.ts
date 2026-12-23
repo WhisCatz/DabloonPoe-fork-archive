@@ -1,12 +1,13 @@
-/** Stained Glass is the look itself (theme.css); the others only change its colours. */
-export type Theme = "glass" | "amethyst" | "minimal";
+/** Stained Glass is the look itself (theme.css); the others only change its colours, and Slate its material (slate.css). */
+export const THEMES = ["glass", "slate", "amethyst", "minimal"] as const;
+export type Theme = (typeof THEMES)[number];
 
 /** Last theme read from the settings, shared by every window (same origin), read before the first render. */
 export const THEME_CACHE_KEY = "lazypoe2.theme";
 
 /** Missing and unsupported settings use the main theme. */
 export function normalizeTheme(value: unknown): Theme {
-  return value === "minimal" || value === "amethyst" ? value : "glass";
+  return THEMES.find((theme) => theme === value) ?? "glass";
 }
 
 function cache(): Storage | undefined {
