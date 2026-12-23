@@ -304,6 +304,10 @@ const defaultColor = computed(() => shownColor("priceBars", props.settings?.text
     </div>
     <p v-if="error" role="alert" class="error note-bad">{{ t(error) }}</p>
 
+    <!-- Until a real capture of the 1.0.1 tab has been compared, by eye, with what the reader says. -->
+    <aside class="note-warn testing">
+      <p>{{ t("Patch 1.0.1 changed the look of the game's Currency tab, and LazyPoe2's reading hasn't been checked on the new one yet. Compare the counts with the game before trusting the total. If the tab isn't recognised, nothing is saved.") }}</p>
+    </aside>
     <aside v-if="view.size && isNewSize(view.size)" class="note-warn testing">
       <p>{{ t(`Reading at this size ({size}) is new and still being tested: compare the counts with the game. Unreadable counters are left out of the total, so it can be too low. “Unreadable” (“Unknown” in the list) is not a wrong count.`, { size: `${view.size.width} × ${view.size.height}` }) }}</p>
       <p>{{ t(`Is a count wrong? Report it on Discord with two screenshots: the full game screen with the Currency tab open (PNG, not resized or cropped), and LazyPoe2's result showing the error. Also give your screen resolution and whether HDR is on. Hide the names, not the numbers.`) }}</p>

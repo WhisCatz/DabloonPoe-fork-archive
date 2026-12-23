@@ -8,6 +8,9 @@ Public reference measurement is reproducible on Windows with `powershell -File s
 
 Reference policy: https://www.pathofexile.com/developer/docs (screen/clipboard reading once per manual press). No game inputs, memory, network interception, scheduled capture or automatic retry.
 
+## Patch 1.0.1 (23 December 2026)
+GGG's notes say "Updated the Currency Stash Tab art", nothing about its slots. No capture of the new tab was available: the layout, frame and empty-slot data are still those of the previous one. The reader checks the frames, not which item is in each slot, so a tab whose slots had been swapped would be read under the wrong names: the panel says so until a real capture has been compared. New art that hides the frames refuses the read, and an empty slot that no longer matches is unreadable, never zero.
+
 ## Other window heights (`tall-digits.ts`)
 1080 and 1440 keep their own readers, unchanged. Every other height from 1080 to 2880 goes through `tall-digits.ts`. Below 1080 or above 2880, `wealth.rs` refuses before any capture. For these heights it captures only the left part of the window, where the cells are: 9 MB at 3840x2160 instead of 33, less than a full 1440 capture.
 

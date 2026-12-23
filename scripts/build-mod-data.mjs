@@ -7,6 +7,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadSpanish, statKey } from "./build-spanish-data.mjs";
+import { fillNames, localNames } from "./game-names.mjs";
 import { loadTradeSite } from "./trade-site.mjs";
 
 const REPOE_URL = "https://repoe-fork.github.io/poe2";
@@ -451,6 +452,17 @@ try {
 }
 
 const es = await loadSpanish({ bases });
+
+// --- Names the translations above don't have yet ---------------------------------------------
+for (const [target, folder, before] of [[fr, "French", previous?.fr], [es, "Spanish", previous?.es]]) {
+  let names = null;
+  try {
+    names = localNames(baseItems, JSON.parse(await load(`${folder}/base_items.min.json`)));
+  } catch (e) {
+    console.warn(`${folder} names not read (${e.message}): keeping the previous ones.`);
+  }
+  fillNames(target, { names, previous: before, bases, wanted: (n) => n in exchange || n in omens || n in bases || essences.some((e) => e.name === n) });
+}
 
 const data = {
   // Bump when the shape of this file changes: installed apps only take files of their own schema.
