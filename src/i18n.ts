@@ -407,6 +407,7 @@ const FR: Record<string, string> = {
   "Chance to be fractured: {chance}": "Chance d'être fissuré : {chance}",
   "Chance when each picked currency adds one modifier (experimental, from poe2db's weights).":
     "Probabilité quand chaque currency cochée ajoute un modificateur (expérimental, d'après les poids de poe2db).",
+  "Approximate: some of these weights are from before the last game patch. Where GGG's notes give the change, it is applied.": "Approximatif : certains de ces poids datent d'avant le dernier patch du jeu. Quand les notes de GGG donnent le changement, il est appliqué.",
   "Some modifiers have no known weight (?): the other chances are a little too high.":
     "Certains modificateurs n'ont pas de poids connu (?) : les autres probabilités sont un peu trop hautes.",
   "Tier odds within this mod:": "Chances de chaque tier pour ce mod :",
@@ -1631,6 +1632,7 @@ const FR: Record<string, string> = {
   "No verified recipe for this item uses this material.": "Aucune recette vérifiée pour cet objet n'utilise ce matériau.",
   "None of the methods this omen changes can be used on the item as it is now.": "Aucune des méthodes que ce présage modifie ne peut être utilisée sur l'objet dans son état actuel.",
   "None yet: pick a method, then the result you got or want.": "Aucune pour l'instant : choisissez une méthode, puis le résultat obtenu ou voulu.",
+  "New: no rules known yet": "Nouveau : règles pas encore connues",
   "Not used on an item: access, progress and encounters": "Ne s'utilise pas sur un objet : accès, progression et rencontres",
   "Nothing matches this search.": "Rien ne correspond à cette recherche.",
   "Omen of Putrefaction: how many Unrevealed modifiers it leaves isn't known, so the simulated item can't continue from it.": "Présage de Putréfaction : on ne sait pas combien de modificateurs non révélés il laisse, l'objet simulé ne peut donc pas continuer à partir de lui.",
@@ -1657,6 +1659,7 @@ const FR: Record<string, string> = {
   "Removes one of the {n} modifiers outlined on the item: removing another one leaves no valid result. The chances in this case aren't established, so none is shown.": "Retire l'un des {n} modificateurs encadrés sur l'objet : en retirer un autre ne laisse aucun résultat valide. Les chances dans ce cas ne sont pas établies, aucune n'est donc affichée.",
   "Removes the modifier outlined on the item: removing another one leaves no valid result.": "Retire le modificateur encadré sur l'objet : en retirer un autre ne laisse aucun résultat valide.",
   "Rerolled": "Relancé",
+  "A patch changed the range of a modifier since this item was copied: the new range is shown.": "Un patch a changé la fourchette d'un modificateur depuis que cet objet a été copié : la nouvelle fourchette est affichée.",
   "Rerolled values are shown as their range: the new values can't be known.": "Les valeurs relancées sont affichées sous forme de fourchette : les nouvelles valeurs ne peuvent pas être connues.",
   "Reset to the copied item": "Revenir à l'objet copié",
   "Revealed: {mod}": "Révélé : {mod}",
