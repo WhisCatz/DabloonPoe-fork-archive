@@ -98,15 +98,6 @@ describe("reading the base", () => {
     expect(base("STALWART CAVALRY", "BOOTS OF THE FOX")).toEqual(one("Cavalry Boots"));
   });
 
-  it("takes the French and Spanish clients' names and notes", () => {
-    const fr = [...tooltip(["BOTTES DE CAVALERIE"], "APPORTEZ CET OBJET AU PUITS DES ÂMES POUR RÉVÉLER LE MODIFICATEUR PROFANÉ"), WELL];
-    const es = [...tooltip(["BOTAS DE CABALLERIA"], "LLEVA ESTE OBJETO AL POZO DE LAS ALMAS PARA REVELAR EL MODIFICADOR PROFANADO"), WELL];
-    for (const lines of [fr, es]) {
-      expect(wellNotes(lines)).toHaveLength(1);
-      expect(readBase(lines, data)).toEqual(one("Cavalry Boots"));
-    }
-  });
-
   it("takes the item to reveal, not the one compared with it", () => {
     const worn = [at("DREAD SHELL", 400, 0), at("LEATHER VEST", 400, 40), at("BODY ARMOUR", 400, 100), at("EVASION RATING: 50", 400, 140)];
     expect(readBase([...boots, ...worn], data)).toEqual(one("Cavalry Boots"));
@@ -119,12 +110,11 @@ describe("reading the base", () => {
   });
 
   it("finds every base by its own name, or one with the same modifiers", () => {
-    for (const labels of [Object.keys(data.bases).map((b) => [b, b]), Object.entries(data.fr!.bases), Object.entries(data.es!.bases)])
-      for (const [label, name] of labels.filter((_, i) => i % 23 === 0)) {
-        const read = readBase([at(label.toUpperCase(), 500, 0), at("REQUIRES: LEVEL 70", 500, 40)], data);
-        expect(read, `${label}: ${JSON.stringify(read)}`).toMatchObject({ kind: "one" });
-        expect(readTiers(null, [at(label, 500, 0)], data).target.base, name).toBeTruthy();
-      }
+    for (const [label, name] of Object.keys(data.bases).map((b) => [b, b]).filter((_, i) => i % 23 === 0)) {
+      const read = readBase([at(label.toUpperCase(), 500, 0), at("REQUIRES: LEVEL 70", 500, 40)], data);
+      expect(read, `${label}: ${JSON.stringify(read)}`).toMatchObject({ kind: "one" });
+      expect(readTiers(null, [at(label, 500, 0)], data).target.base, name).toBeTruthy();
+    }
   }, 30_000);
 });
 

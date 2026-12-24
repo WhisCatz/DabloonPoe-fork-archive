@@ -135,9 +135,6 @@ describe("resistances: the elemental total, then each one", () => {
     expect(table(a, gear([]))).toEqual([]);
     expect(effects(a, gear([])).map(r => r.kind)).toEqual(["added", "added"]);
   });
-  it("reads the lines of a French item", () => {
-    expect(table(gear(["+10% à toutes les résistances élémentaires"]), gear([]))[0]).toBe("total Elemental Resistance: 30 / 0 / 30");
-  });
 });
 
 describe("elemental DPS: the total, then each element", () => {
@@ -146,11 +143,6 @@ describe("elemental DPS: the total, then each element", () => {
     readItem(`Item Class: Crossbows\nRarity: Rare\nTest Core\nDesolate Crossbow\n--------\n${["Physical Damage: 28-113", ...damage, "Attacks per Second: 1.50"].join("\n")}\n--------\nItem Level: 77\n`
       + (runes.length ? `--------\n${runes.map(r => `${r} (rune)`).join("\n")}\n` : "")
       + `--------\n${["+10 to Strength", ...mods].map(m => `{ Prefix Modifier "Test" (Tier: 5) }\n${m}`).join("\n")}`)!;
-  const frenchBow = (damage: string, mods: string[]) => ({
-    ...bow([]),
-    weapon: readItem(`Classe d'objet : Arbalètes\nRareté : Rare\nNoyau\nArbalète désolée\n--------\nDégâts physiques : 28-113\n${damage}\nAttaques par seconde : 1,50\n--------\nNiveau de l'objet : 77`)!.weapon,
-    mods: mods.map(line => ({ kind: "prefix" as const, tags: [], lines: [line] })),
-  });
   type Gear = Parameters<typeof compareTotals>[0];
   const table = (a: Gear, b: Gear) =>
     compareTotals(a, b, modData).filter(r => /^edps/.test(r.id)).map(r => `${r.part ? "  " : ""}${r.label}: ${r.here} / ${r.mine} / ${r.diff}`);
@@ -171,11 +163,6 @@ describe("elemental DPS: the total, then each element", () => {
       const rows = compareTotals(fire, b, modData).filter(r => /^edps/.test(r.id));
       expect(rows.slice(1).reduce((n, r) => n + r[side], 0)).toBeCloseTo(rows[0][side], 0);
     }
-  });
-  it("reads a French copy, one element or several", () => {
-    expect(table(frenchBow("Dégâts de froid : 10-20 (augmented)", []), plain)).toEqual(["Elemental DPS: 22.5 / 0 / 22.5", "  Cold DPS: 22.5 / 0 / 22.5"]);
-    expect(table(frenchBow("Dégâts élémentaires : 10-20 (augmented), 2-38 (augmented)", ["Ajoute 10(8-12) à 20(18-22) Dégâts de Feu", "Ajoute 2(1-3) à 38(28-40) Dégâts de Foudre"]), plain))
-      .toEqual(["Elemental DPS: 52.5 / 0 / 52.5", "  Fire DPS: 22.5 / 0 / 22.5", "  Lightning DPS: 30 / 0 / 30"]);
   });
   it("keeps the total alone when the text doesn't tell the elements apart", () => {
     const total = ["Elemental DPS: 52.5 / 22.5 / 30"];

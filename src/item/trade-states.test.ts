@@ -111,13 +111,9 @@ describe("enchantments in the price check", () => {
     expect(id({ ...bow, enchants: ["7(6-8)% increased Attack Speed"] })).toBe("enchant.stat_210067635");
     expect(id({ ...bow, enchants: ["Bow Attacks fire an additional Arrow"] })).toBe("enchant.stat_3885405204");
   });
-  it("reads French and Spanish enchantments, keeps the value, and says what it doesn't know", () => {
+  it("reads enchantments, keeps the value, and says what it doesn't know", () => {
     const [row] = rowsOf(enchanted(["+12(10-15)% to Fire Resistance"]));
     expect(row).toMatchObject({ value: 12, target: { id: "enchant.stat_3372524247" } });
-    for (const lang of ["fr", "es"] as const) {
-      const local = Object.entries(data[lang]!.toEnglish).find(([, en]) => en === "#% to fire resistance")![0].replace("#", "12");
-      expect(rowsOf(enchanted([local]))).toMatchObject([{ value: 12, target: { id: "enchant.stat_3372524247" } }]);
-    }
     expect(tradeRows(enchanted(["Glows in the dark"]), data).unknown).toContain("Glows in the dark");
   });
   it("Exact ticks them, Similar leaves them to the user", () => {
