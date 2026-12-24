@@ -303,6 +303,7 @@ pub fn run() {
             labels::region_signature,
             trade::trade_search,
             trade::trade_fetch,
+            trade::trade_rate_limit,
             prices::price_leagues,
             prices::price_overview,
             tray::open_options,

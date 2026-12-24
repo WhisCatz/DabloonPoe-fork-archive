@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "region_signature",
     "trade_search",
     "trade_fetch",
+    "trade_rate_limit",
     "price_leagues",
     "price_overview",
     "open_options",

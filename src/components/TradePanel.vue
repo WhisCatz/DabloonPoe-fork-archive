@@ -9,12 +9,12 @@ import { readable } from "../readable-color";
 import { latestSearch } from "../item/latest-search";
 import { instantBuyoutFromSearch } from "../item/listing-sale-type";
 import { withPriceCurrency, filterListingCurrencies, SEARCH_PRICE_CURRENCIES, fetchBoundedBatches, hasListingPrice } from "../item/listing-currency-filter";
-import { isOwnAccount, toListing, type Listing } from "../item/trade-listing";
+import { toListing, type Listing } from "../item/trade-listing";
 import TradeListings from "./TradeListings.vue";
 import { gradeColourOf, itemGrades, itemVerdict, type ItemRules } from "../item/item-rules";
 import { tiersTooltip } from "../item/tiers-tooltip";
 import { currentModTiers } from "../item/possible-mods";
-import { computed, nextTick, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { modData } from "../mod-data";
@@ -44,7 +44,7 @@ import {
 import { startFromPriceCheck, type ItemStart } from "../item/advanced-trade";
 import { debugLog } from "../debug";
 import { currencyName, errorText } from "../item/listing";
-import { estimateBallpark, relaxPicks } from "../item/ballpark";
+import { estimateBallpark, relaxPicks, tradeSearchCache } from "../item/ballpark";
 import { prices } from "../prices";
 
 const props = defineProps<{
@@ -249,11 +249,23 @@ type SearchResults = { id: string; total: number; ids: string[]; fetched: number
 const results = ref<SearchResults | null>(null);
 const loading = ref(false);
 const priceError = ref("");
-/** Local statistical ballpark estimate from live listings + poe.ninja rates. */
-const ballpark = computed(() => (results.value?.listings.length ? estimateBallpark(results.value.listings, prices.snapshot) : null));
-/** Lowers every ticked numeric minimum by 15% and re-searches to find comparable listings. */
+/** Live trade API rate-limit status from trade.rs. */
+type RateLimitStatus = { used: number; max: number; periodSecs: number; blockedSecs: number };
+const rateLimit = ref<RateLimitStatus | null>(null);
+const refreshRateLimit = () => {
+  invoke<RateLimitStatus>("trade_rate_limit").then((s) => (rateLimit.value = s)).catch(() => {});
+};
+onMounted(refreshRateLimit);
+
+/** Configurable relax step in percent (default 5 = -5%). */
+const relaxStep = computed(() => Math.min(50, Math.max(1, opts.value.relaxStep ?? 5)));
+/** Whether the Estimated Value card is expanded (collapsible with ^). */
+const estimateOpen = ref(true);
+/** Local statistical estimate (Estimated Value, Range, Reliability) from live listings + poe.ninja rates. */
+const ballpark = computed(() => (results.value?.listings.length ? estimateBallpark(results.value.listings, prices.snapshot, results.value.total) : null));
+/** Lowers every ticked numeric minimum by relaxStep% and re-searches to find comparable listings. */
 function relax() {
-  picks.value = relaxPicks(found.value, picks.value, 0.85);
+  picks.value = relaxPicks(found.value, picks.value, relaxStep.value);
   searchPrices();
 }
 /** The ticks changed since the prices were searched. */
@@ -273,7 +285,7 @@ async function fetchMore() {
     // Another item's search started meanwhile: this reply is no longer wanted.
     if (results.value !== r) return;
     r.fetched += next.length;
-    const candidates=raw.filter(x=>x && !isOwnAccount(x.listing?.account?.name??"", opts.value.account));
+    const candidates = raw.filter(Boolean);
     r.unpriced+=candidates.filter(x=>!hasListingPrice(x)).length;
     const filtered=filterListingCurrencies(candidates.filter(hasListingPrice),r.exclusions,x=>x.listing.price.currency);
     r.currencyHidden+=filtered.hidden;
@@ -285,40 +297,64 @@ async function fetchMore() {
     if (results.value === r) priceError.value = errorText(e);
   } finally {
     if (results.value === r) loading.value = false;
+    refreshRateLimit();
     nextTick(() => emit("layout"));
   }
 }
 
 /** Counts the searches: a newer one (another item) makes the replies of older ones obsolete. */
 const runSearch = latestSearch();
-async function searchPrices() {
+async function searchPrices(force = false) {
   if (refused()) return;
   const query = currentQuery();
+  const queryJson = JSON.stringify(query);
   const currency = priceCurrency.value;
-  const exclusions=[...excludedCurrencies.value];
+  const exclusions = [...excludedCurrencies.value];
+  const cacheKey = `${props.league}|${queryJson}|${exclusions.join(",")}`;
+  if (!force) {
+    const cached = tradeSearchCache.get(cacheKey) as SearchResults | undefined;
+    if (cached) {
+      priceError.value = "";
+      loading.value = false;
+      results.value = { ...cached, listings: [...cached.listings] };
+      refreshRateLimit();
+      return;
+    }
+  }
   await runSearch(
     () => invoke<{ id: string; total: number; result: string[] }>("trade_search", { league: props.league, query }),
     async (r) => {
-    results.value = { id: r.id, total: r.total, ids: r.result ?? [], fetched: 0, listings: [], query: JSON.stringify(query),currency,exclusions,currencyHidden:0,unpriced:0 };
-    // The reactive copy, the one results.value gives back: compared below.
-    const res = results.value;
-    // The listings chosen in the options: 10 a request.
-    const wanted = opts.value.listings === 20 ? 20 : 10;
-    // Own/excluded listings may take room; reuse the existing three-batch ceiling.
-    await fetchBoundedBatches(()=>results.value===res && res.listings.length<wanted && res.fetched<res.ids.length && !priceError.value,fetchMore);
-    if (results.value === res) res.listings.splice(wanted);
+      results.value = { id: r.id, total: r.total, ids: r.result ?? [], fetched: 0, listings: [], query: queryJson, currency, exclusions, currencyHidden: 0, unpriced: 0 };
+      const res = results.value;
+      const wanted = opts.value.listings === 20 ? 20 : 10;
+      await fetchBoundedBatches(() => results.value === res && res.listings.length < wanted && res.fetched < res.ids.length && !priceError.value, fetchMore);
+      if (results.value === res) {
+        res.listings.splice(wanted);
+        if (!priceError.value) tradeSearchCache.set(cacheKey, { ...res, listings: [...res.listings] });
+      }
     },
     { loading: (value) => { loading.value = value; }, error: (error) => { priceError.value = error ? errorText(error) : ""; } },
   );
+  refreshRateLimit();
   nextTick(() => emit("layout"));
 }
-// Each new item: its prices searched once, right away (two requests).
+// Each new item: restore from cache if present, or auto-search if enabled in options.
 onUnmounted(() => { runSearch.invalidate(); results.value = null; });
 watch([found, () => props.league], () => {
   runSearch.invalidate();
   loading.value = false;
   results.value = null;
-  searchPrices();
+  priceError.value = "";
+  const cacheKey = `${props.league}|${JSON.stringify(currentQuery())}|${excludedCurrencies.value.join(",")}`;
+  const cached = tradeSearchCache.get(cacheKey) as SearchResults | undefined;
+  if (cached) {
+    results.value = { ...cached, listings: [...cached.listings] };
+    refreshRateLimit();
+  } else if (opts.value.autoSearch !== false) {
+    searchPrices();
+  } else {
+    refreshRateLimit();
+  }
 }, { immediate: true });
 
 </script>
@@ -326,12 +362,17 @@ watch([found, () => props.league], () => {
 <template>
   <section class="trade">
     <header class="head item-head">
-      <h2>
-        {{ item.name ?? item.baseLabel ?? item.baseType }}
-        <span v-if="ownScore" class="own-score" :style="{ color: readable(ownScore.verdict?.color ?? 'var(--muted)') }">
-          {{ ownScore.total }}<template v-if="ownScore.verdict"> · {{ t(ownScore.verdict.label) }}</template>
+      <div class="head-row">
+        <h2>{{ item.name ?? item.baseLabel ?? item.baseType }}</h2>
+        <span
+          v-if="ownScore"
+          class="score-pill"
+          :style="{ '--verdict': readable(ownScore.verdict?.color ?? 'var(--muted)') }"
+          :title="t('Gear score of your item, based on your build profile rules')"
+        >
+          <strong>{{ ownScore.total }}</strong><template v-if="ownScore.verdict"> · {{ t(ownScore.verdict.label) }}</template>
         </span>
-      </h2>
+      </div>
       <p class="meta">{{ t("Price check") }} · <template v-if="league">{{ league }} · </template>{{ saleLabel }}</p>
     </header>
 
@@ -482,11 +523,11 @@ watch([found, () => props.league], () => {
         </div>
 
         <footer class="actions">
-          <button class="primary" :disabled="loading" @click="searchPrices">
+          <button class="primary" :disabled="loading" @click="searchPrices(false)">
             {{ loading ? t("Searching…") : t("Search") }} ({{ checkedCount }})
           </button>
-          <button type="button" :disabled="loading || !checkedCount" :title="t('Lower ticked min values by 15% and search again for comparable items')" @click="relax">
-            {{ t("-15%") }}
+          <button type="button" :disabled="loading || !checkedCount" :title="t('Lower ticked min values by {n}% and search again for comparable items', { n: relaxStep })" @click="relax">
+            -{{ relaxStep }}%
           </button>
           <button :title="t('Search on the trade site (opens your browser)')" @click="search">
             <AppIcon name="external-link" />
@@ -498,11 +539,21 @@ watch([found, () => props.league], () => {
         <p v-if="priceError" class="error note-bad">{{ priceError }}</p>
         <p v-else-if="loading && !results" class="empty">{{ t("Searching…") }}</p>
         <template v-if="results">
-          <div v-if="ballpark" class="ballpark">
-            <span class="bp-label">{{ t("Ballpark") }}</span>
-            <strong class="bp-range">~{{ ballpark.range }}</strong>
-            <span class="bp-med">{{ t("median {v}", { v: ballpark.median }) }}</span>
-            <span v-if="ballpark.lowSample" class="bp-low">{{ t("low sample") }}</span>
+          <div v-if="ballpark && opts.showEstimate !== false" class="estimate-card">
+            <button type="button" class="est-head" :aria-expanded="estimateOpen" @click="estimateOpen = !estimateOpen">
+              <span>{{ t("Estimated Value") }}</span>
+              <AppIcon :name="estimateOpen ? 'chevron-up' : 'chevron-down'" />
+            </button>
+            <template v-if="estimateOpen">
+              <div class="est-value">≈ {{ ballpark.median }}</div>
+              <div class="est-meta">
+                <span>{{ t("Range:") }} <strong>{{ ballpark.range }}</strong></span>
+                <span class="est-rel">
+                  {{ t("Reliability:") }}
+                  <strong :class="ballpark.reliability">{{ t(ballpark.reliability === "high" ? "High" : ballpark.reliability === "medium" ? "Medium" : "Low") }}</strong>
+                </span>
+              </div>
+            </template>
           </div>
           <p class="total">
             {{ t("{n} results", { n: results.total.toLocaleString() }) }}
@@ -519,16 +570,28 @@ watch([found, () => props.league], () => {
               :rules="rules"
               :item-class="item.itemClass"
               :score-levels="scoreLevels"
+              :account="opts.account"
               @layout="emit('layout')"
               @error="(text) => (priceError = text)"
             />
             <div v-else-if="!loading" class="empty-box">
               <p class="empty">{{ t("No matching listings.") }}</p>
-              <button v-if="checkedCount" type="button" class="small-btn" @click="relax">{{ t("Relax filters (-15%)") }}</button>
+              <button v-if="checkedCount" type="button" class="small-btn" @click="relax">{{ t("Relax filters (-{n}%)", { n: relaxStep }) }}</button>
             </div>
           </div>
         </template>
         <p v-else-if="!loading && !priceError" class="empty">{{ t("Tick modifiers on the left and press Search.") }}</p>
+        <div v-if="rateLimit" class="rate-bar">
+          <span
+            class="rate-pill"
+            :class="{ bad: rateLimit.blockedSecs > 0, warn: !rateLimit.blockedSecs && rateLimit.used / Math.max(1, rateLimit.max) >= 0.7 }"
+            :title="t('Path of Exile trade API search rate limit')"
+          >
+            <span class="dot"></span>
+            <template v-if="rateLimit.blockedSecs > 0">{{ t("Rate limit: wait {s}s", { s: rateLimit.blockedSecs }) }}</template>
+            <template v-else>{{ t("Limit: {used}/{max} in {s}s", { used: rateLimit.used, max: rateLimit.max, s: rateLimit.periodSecs }) }}</template>
+          </span>
+        </div>
       </section>
     </div>
   </section>
@@ -537,10 +600,12 @@ watch([found, () => props.league], () => {
 <style scoped>
 .trade { display: flex; flex-direction: column; gap: 0.25em; height: 100%; min-height: 0; }
 .item-head { margin: 0; flex: none; }
-h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4em; font-size: calc(var(--u) * 1.18); line-height: 1.12; }
+.head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; }
+h2 { font-size: calc(var(--u) * 1.18); line-height: 1.12; }
 p { margin: 0; }
 .meta { margin-top: 0.1em; font-size: calc(var(--u) * 0.82); line-height: 1.15; }
-.own-score { font-size: calc(var(--u) * 0.82); font-weight: 700; }
+.score-pill { display: inline-flex; align-items: center; gap: 0.25em; padding: 0.12em 0.6em; border-radius: 99px; background: var(--verdict, var(--muted)); color: var(--sel-ink); font-size: calc(var(--u) * 0.84); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.score-pill strong { font-weight: 900; }
 .top-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em; padding: 0.2em 0.4em; }
 .top-bar button { padding: 0.15em 0.5em; font-size: calc(var(--u) * 0.84); }
 .top-bar button.sep { margin-left: auto; }
@@ -582,11 +647,14 @@ p { margin: 0; }
 .actions button { padding: 0.35em 0.6em; }
 .actions .primary { flex: 1; font-size: calc(var(--u) * 0.96); font-weight: 700; }
 .trade-right { display: flex; flex-direction: column; gap: 0.25em; min-height: 0; padding: 0.35em 0.45em; }
-.ballpark { flex: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 0.45em; padding: 0.28em 0.5em; border-radius: 6px; background: var(--raised); border: 1px solid var(--line); }
-.bp-label { font-size: calc(var(--u) * 0.78); color: var(--text2); text-transform: uppercase; letter-spacing: 0.04em; }
-.bp-range { font-size: calc(var(--u) * 0.96); color: var(--accent); }
-.bp-med { font-size: calc(var(--u) * 0.8); color: var(--text2); }
-.bp-low { font-size: calc(var(--u) * 0.76); color: var(--warn); margin-left: auto; }
+.estimate-card { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.15em; padding: 0.32em 0.6em; border-radius: 7px; background: var(--raised); border: 1px solid var(--line); text-align: center; }
+.est-head { display: inline-flex; align-items: center; gap: 0.25em; background: none; padding: 0; font-size: calc(var(--u) * 0.82); font-weight: 600; color: var(--text2); }
+.est-value { font-size: calc(var(--u) * 1.28); font-weight: 800; color: var(--text); line-height: 1.15; }
+.est-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2em 0.7em; font-size: calc(var(--u) * 0.8); color: var(--text2); }
+.est-meta strong { color: var(--text); }
+.est-rel strong.high { color: var(--good); }
+.est-rel strong.medium { color: var(--warn); }
+.est-rel strong.low { color: var(--bad); }
 .trade-right .total { flex: none; font-size: calc(var(--u) * 0.84); font-weight: 700; padding: 0 0.2em; }
 .trade-right .sub { font-weight: 400; color: var(--text2); font-size: calc(var(--u) * 0.8); }
 .trade-right .stale { color: var(--warn); }
@@ -594,4 +662,11 @@ p { margin: 0; }
 .empty-box { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4em; padding: 0.6em 0.4em; }
 .empty { padding: 0.6em 0.4em; color: var(--text2); font-size: calc(var(--u) * 0.88); }
 .empty-box .empty { padding: 0; }
+.rate-bar { flex: none; display: flex; justify-content: flex-end; padding-top: 0.15em; border-top: 1px solid var(--line); }
+.rate-pill { display: inline-flex; align-items: center; gap: 0.35em; font-size: calc(var(--u) * 0.76); color: var(--text2); }
+.rate-pill .dot { width: 0.55em; height: 0.55em; border-radius: 50%; background: var(--good); }
+.rate-pill.warn .dot { background: var(--warn); }
+.rate-pill.warn { color: var(--warn); }
+.rate-pill.bad .dot { background: var(--bad); }
+.rate-pill.bad { color: var(--bad); font-weight: 700; }
 </style>

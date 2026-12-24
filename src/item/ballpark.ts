@@ -1,5 +1,5 @@
-// Local statistical ballpark price estimator from live trade listings + poe.ninja rates.
-// Pure math (trimmed interquartile range + median): instant, offline, zero AI calls.
+// Local statistical price estimate (Estimated Value, Range, Reliability) from live trade listings
+// + poe.ninja rates, plus a 90s in-memory search cache and configurable Relax helper.
 
 import type { Listing } from "./trade-listing";
 import { currencyName } from "./listing";
@@ -11,15 +11,19 @@ export interface RateSnapshot {
   units: Partial<Record<PriceUnit, number>>;
 }
 
+export type Reliability = "high" | "medium" | "low";
+
 export interface Ballpark {
-  /** Formatted typical range, e.g. "8–12 Chaos" or "6 Divine". */
+  /** Formatted typical range (P25–P75), e.g. "10–13 Divine". */
   range: string;
-  /** Formatted median, e.g. "9.5 Chaos". */
+  /** Formatted estimated value (median), e.g. "11 Divine". */
   median: string;
   /** Number of priced listings used in the estimate. */
   count: number;
   /** True when fewer than 4 priced listings were available. */
   lowSample: boolean;
+  /** Confidence derived from sample size + price tightness around the median. */
+  reliability: Reliability;
 }
 
 const CURRENCY_FULL_NAME: Record<string, string> = {
@@ -70,12 +74,11 @@ export function fmtPrice(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** Computes a trimmed median & P25–P75 ballpark from fetched trade listings. */
-export function estimateBallpark(listings: Listing[], snapshot?: RateSnapshot | null): Ballpark | null {
+/** Computes Estimated Value (median), Range (P25–P75), and Reliability from fetched listings. */
+export function estimateBallpark(listings: Listing[], snapshot?: RateSnapshot | null, totalMatches?: number): Ballpark | null {
   const priced = listings.filter((l) => l.amount !== undefined && l.amount > 0 && l.currency);
   if (!priced.length) return null;
 
-  // Try converting all listings into the snapshot's common currency.
   const converted: number[] = [];
   for (const l of priced) {
     const r = rateOf(l.currency, snapshot);
@@ -93,7 +96,6 @@ export function estimateBallpark(listings: Listing[], snapshot?: RateSnapshot | 
     const chaosRate = snapshot.units.chaos;
     const exRate = snapshot.units.exalted;
 
-    // Pick the cleanest display unit for the median value.
     let divisor = 1;
     if (divRate && divRate > 0 && medPrimary / divRate >= 0.85) {
       divisor = divRate;
@@ -110,7 +112,6 @@ export function estimateBallpark(listings: Listing[], snapshot?: RateSnapshot | 
     }
     values = values.map((v) => v / divisor);
   } else {
-    // Fallback when poe.ninja snapshot isn't loaded: use the most frequent currency in the listings.
     const counts = new Map<string, number>();
     for (const l of priced) counts.set(l.currency, (counts.get(l.currency) ?? 0) + 1);
     const main = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
@@ -127,19 +128,31 @@ export function estimateBallpark(listings: Listing[], snapshot?: RateSnapshot | 
   const highStr = fmtPrice(high);
   const medStr = fmtPrice(med);
 
+  const spread = med > 0 ? (high - low) / med : Infinity;
+  const n = values.length;
+  const reliability: Reliability =
+    (n >= 6 || (n >= 5 && (totalMatches ?? 0) >= 10)) && spread <= 0.6
+      ? "high"
+      : n >= 4 && spread <= 1.25
+        ? "medium"
+        : "low";
+
   return {
     range: lowStr === highStr ? `${medStr} ${unitLabel}` : `${lowStr}–${highStr} ${unitLabel}`,
     median: `${medStr} ${unitLabel}`,
-    count: values.length,
-    lowSample: values.length < 4,
+    count: n,
+    lowSample: n < 4,
+    reliability,
   };
 }
 
 /**
- * Relaxes every ticked numeric minimum bound by `factor` (default 0.85 = -15%) and clears max
- * bounds so a strict search with few/no results finds comparable listings.
+ * Relaxes every ticked numeric minimum bound by `stepPercent` (default 5 = -5%) and clears max
+ * bounds so a strict search finds comparable listings.
  */
-export function relaxPicks(found: TradeRows, picks: Picks, factor = 0.85): Picks {
+export function relaxPicks(found: TradeRows, picks: Picks, stepPercent = 5): Picks {
+  const step = Math.min(50, Math.max(1, stepPercent));
+  const factor = (100 - step) / 100;
   const next: Picks = {};
   for (const r of found.rows) {
     const p = picks[r.key];
@@ -150,11 +163,45 @@ export function relaxPicks(found: TradeRows, picks: Picks, factor = 0.85): Picks
     }
     if (p.min !== undefined && Number.isFinite(p.min)) {
       const relaxed = p.min > 0 ? p.min * factor : p.min / factor;
-      const rounded = Math.abs(r.value) < 10 ? Math.floor(relaxed * 10) / 10 : Math.floor(relaxed);
-      next[r.key] = { checked: true, min: p.min > 0 ? Math.max(1, rounded) : rounded };
+      let rounded = Math.abs(r.value) < 10 ? Math.floor(relaxed * 10) / 10 : Math.floor(relaxed);
+      // Guarantee at least a 1-unit (or 0.1) step down on small positive values so clicking always moves.
+      if (p.min > 0 && rounded >= p.min) {
+        rounded = Math.abs(r.value) < 10 ? Math.max(0.1, Math.round((p.min - 0.1) * 10) / 10) : Math.max(1, p.min - 1);
+      }
+      next[r.key] = { checked: true, min: p.min > 0 ? Math.max(Math.abs(r.value) < 10 ? 0.1 : 1, rounded) : rounded };
     } else {
       next[r.key] = { checked: true };
     }
   }
   return next;
 }
+
+/** Short-lived in-memory cache for trade search results (avoids repeat API calls & rate limits). */
+export function createSearchCache<T>(ttlMs = 90_000, maxEntries = 40) {
+  const store = new Map<string, { at: number; value: T }>();
+  return {
+    get(key: string, now = Date.now()): T | undefined {
+      const entry = store.get(key);
+      if (!entry) return undefined;
+      if (now - entry.at > ttlMs) {
+        store.delete(key);
+        return undefined;
+      }
+      return entry.value;
+    },
+    set(key: string, value: T, now = Date.now()) {
+      if (store.has(key)) store.delete(key);
+      store.set(key, { at: now, value });
+      while (store.size > maxEntries) {
+        const oldest = store.keys().next().value;
+        if (oldest !== undefined) store.delete(oldest);
+      }
+    },
+    clear() {
+      store.clear();
+    },
+  };
+}
+
+/** Shared 90-second cache across overlay opens/closes so repeat checks cost 0 API calls. */
+export const tradeSearchCache = createSearchCache<unknown>(90_000, 40);

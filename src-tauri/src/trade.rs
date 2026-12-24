@@ -86,6 +86,44 @@ impl Limiter {
             self.rules = rules;
         }
     }
+
+    /// Current usage of the tightest/longest rule, for the overlay's live rate-limit indicator.
+    fn status(&mut self, now: Instant) -> RateLimitStatus {
+        let blocked_secs = self.blocked_until.and_then(|u| (u > now).then(|| (u - now).as_secs() + 1)).unwrap_or(0);
+        let longest = self.rules.iter().map(|r| r.period).max().unwrap_or_default();
+        while self.sent.front().is_some_and(|&t| now.duration_since(t) > longest) {
+            self.sent.pop_front();
+        }
+        // Pick the rule with highest utilization (falling back to the longest window).
+        let (used, max, period_secs) = self
+            .rules
+            .iter()
+            .map(|r| {
+                let c = self.sent.iter().filter(|&&t| now.duration_since(t) < r.period).count();
+                (c, r.max, r.period.as_secs())
+            })
+            .max_by(|a, b| {
+                let ra = (a.0 as f64) / (a.1.max(1) as f64);
+                let rb = (b.0 as f64) / (b.1.max(1) as f64);
+                ra.partial_cmp(&rb).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.2.cmp(&b.2))
+            })
+            .unwrap_or((0, 15, 60));
+        RateLimitStatus { used, max, period_secs, blocked_secs }
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateLimitStatus {
+    pub used: usize,
+    pub max: usize,
+    pub period_secs: u64,
+    pub blocked_secs: u64,
+}
+
+#[tauri::command]
+pub fn trade_rate_limit() -> RateLimitStatus {
+    with_limiter(Kind::Search, |l| l.status(Instant::now()))
 }
 
 struct Limits {
@@ -115,13 +153,13 @@ fn with_limiter<T>(kind: Kind, f: impl FnOnce(&mut Limiter) -> T) -> T {
     })
 }
 
-/// How LazyPoe2 identifies itself to pathofexile.com (the data scripts: scripts/user-agent.mjs).
+/// How DabloonPoe identifies itself to pathofexile.com (the data scripts: scripts/user-agent.mjs).
 ///
 /// GGG's rule (https://www.pathofexile.com/developer/docs, "User Agent") asks for
 /// `OAuth {$clientId}/{$version} (contact: {$contact}) ...`. The `OAuth {$clientId}` part can't be met:
-/// LazyPoe2 has no client id, as GGG doesn't take new applications at the moment, and a made-up one
+/// DabloonPoe has no client id, as GGG doesn't take new applications at the moment, and a made-up one
 /// would be false. If GGG registers the app, the format must become `OAuth {clientId}/…`.
-const USER_AGENT: &str = concat!("DabloonPoe/", env!("CARGO_PKG_VERSION"), " (contact: https://github.com/WhisCatz/LazyPoe-Whiskers)");
+const USER_AGENT: &str = concat!("DabloonPoe/", env!("CARGO_PKG_VERSION"), " (contact: https://github.com/WhisCatz/DabloonPoe)");
 
 fn builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
@@ -235,7 +273,7 @@ mod tests {
         let request = received.join().unwrap();
         let agents: Vec<_> = request.lines().filter_map(|l| l.split_once(": ").filter(|(name, _)| name.eq_ignore_ascii_case("user-agent"))).map(|(_, value)| value).collect();
         let version = env!("CARGO_PKG_VERSION");
-        assert_eq!(agents, [format!("DabloonPoe/{version} (contact: https://github.com/WhisCatz/LazyPoe-Whiskers)")]);
+        assert_eq!(agents, [format!("DabloonPoe/{version} (contact: https://github.com/WhisCatz/DabloonPoe)")]);
         // No registration with GGG to claim, no browser to pretend to be.
         assert!(!agents[0].contains("OAuth") && !agents[0].contains("Mozilla"));
     }

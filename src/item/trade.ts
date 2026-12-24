@@ -46,8 +46,14 @@ export interface TradeOptions {
   alwaysTick: AlwaysTick[];
   /** Rows ticked at first: as the settings above say, or all / none of them (overriding them). */
   startTicks: StartTicks;
-  /** The user's account ("Name#1234"): their own listings are left out of the prices. */
+  /** The user's account ("Name#1234"): highlighted in the price check results. */
   account: string;
+  /** Relax button step in percent (default 5 = -5%). */
+  relaxStep?: number;
+  /** Show the Estimated Value / Range / Reliability card above results. */
+  showEstimate?: boolean;
+  /** Automatically search when opening the price check (off = manual Search). */
+  autoSearch?: boolean;
 }
 
 export type TotalsMode = "total" | "mods" | "both";
@@ -106,6 +112,9 @@ export const DEFAULT_TRADE_OPTIONS: TradeOptions = {
   account: "",
   bestTiers: 2,
   rarityFilter: "none",
+  relaxStep: 5,
+  showEstimate: true,
+  autoSearch: true,
 };
 
 /** The listing types, in the trade site's order, with its names. */

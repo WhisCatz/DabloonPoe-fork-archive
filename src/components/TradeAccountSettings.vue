@@ -70,7 +70,7 @@ onUnmounted(() => unlisten?.());
       </template>
       <button class="link" @click="openSite">{{ t("Open pathofexile.com") }} <AppIcon name="external-link" /></button>
     </div>
-    <p class="help">{{ t("Your Path of Exile account name, with its # and 4 digits: pathofexile.com shows it at the top left once you're logged in (“Logged in as Name#1234”). Only used on this PC, to leave your own items for sale out of the prices: it isn't sent anywhere and nobody sees it.") }}</p>
+    <p class="help">{{ t("Your Path of Exile account name (e.g. Name#1234 or Name). Only used locally on this PC to highlight your own listings with a YOU badge in price check results — it isn't sent anywhere.") }}</p>
   </div>
 </template>
 

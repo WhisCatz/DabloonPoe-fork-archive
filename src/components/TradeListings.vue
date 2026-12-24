@@ -23,24 +23,36 @@ const props = defineProps<{
   itemClass?: string;
   /** Verdicts the listings are coloured by (undefined: not coloured). */
   scoreLevels?: { min: number | null; max?: number | null; label: string; color?: string; listing?: string }[];
+  /** User's PoE account name ("WhisCatz" or "WhisCatz#1234"): highlighted in the list. */
+  account?: string;
 }>();
 const emit = defineEmits<{ layout: []; error: [text: string] }>();
+
+/** True when a listing belongs to the user's configured account. */
+function isMine(l: Listing): boolean {
+  const mine = props.account?.trim().toLowerCase();
+  if (!mine) return false;
+  const mineBase = mine.replace(/#\d+$/, "");
+  const acc = l.account.trim().toLowerCase();
+  const seller = l.seller.trim().toLowerCase();
+  return acc === mine || seller === mine || seller === mineBase;
+}
 
 /** A listing's gear score (undefined: no points apply, or the score is off). */
 const scoreOf = (l: { item?: ListingItem }) => (props.rules && l.item ? listingScore(l.item.sections, props.itemClass ?? "", props.rules) : undefined);
 /** Each line's points of a listing (for the opened item). */
 const linePoints = (l: { item?: ListingItem }) => (props.rules && l.item ? listingLinePoints(l.item.sections, props.itemClass ?? "", props.rules) : []);
 const showScores = computed(() => !!props.rules && hasScores(props.rules));
-/** A listing's verdict (its colour; the worst one dimmed, the best one highlighted). */
+/** A listing's verdict (its colour; the worst one dimmed). */
 const verdictOf = (l: { item?: ListingItem }) => {
   const s = scoreOf(l);
   return s === undefined || !props.scoreLevels ? undefined : verdict(s, props.scoreLevels);
 };
-function scoreClass(l: { item?: ListingItem }) {
+function scoreClass(l: Listing) {
   const v = verdictOf(l);
-  return v ? { high: v.listing === "highlight", dim: v.listing === "dim" } : {};
+  return { dim: v?.listing === "dim", mine: isMine(l) };
 }
-/** The verdict's colour on the score badge and the row. */
+/** The verdict's colour on the score badge. */
 function scoreStyle(l: { item?: ListingItem }) {
   const v = verdictOf(l);
   return v ? { "--verdict": readable(v.color) } : {};
@@ -72,7 +84,7 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
       </td>
       <td class="age">{{ age(l.indexed) }}</td>
       <td class="seller" :title="l.seller">
-        <span v-if="l.instant" class="instant" :title="t('Instant Buyout')">⚡</span>{{ l.seller }}
+        <span v-if="isMine(l)" class="you-badge">{{ t("YOU") }}</span><span v-if="l.instant" class="instant" :title="t('Instant Buyout')">⚡</span>{{ l.seller }}
       </td>
       <td class="go">
         <button
@@ -128,6 +140,7 @@ tr > td:last-child { border-radius: 0 5px 5px 0; }
 .currency img { width: 1.4em; height: 1.4em; vertical-align: -0.32em; margin-right: 0.25em; }
 .age { color: var(--muted); white-space: nowrap; }
 .seller { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.you-badge { display: inline-block; margin-right: 0.3em; padding: 0.02em 0.35em; border-radius: 4px; background: var(--accent); color: var(--main-ink); font-size: calc(var(--u) * 0.72); font-weight: 800; vertical-align: 0.06em; }
 .instant { margin-right: 0.2em; }
 .go { width: 7.2em; text-align: right; white-space: nowrap; }
 .go button { padding: 0.28em 0.55em; line-height: 1; vertical-align: middle; }
@@ -137,7 +150,8 @@ tr > td.score { width: 3.1em; border-radius: 9px 3px 3px 9px; background: var(--
 tr.dim > td { background: color-mix(in srgb, var(--page) var(--glass), transparent); color: var(--muted); }
 tr.dim > td.amount { font-weight: 600; }
 tr.dim > td.score { background: var(--field); color: var(--verdict); box-shadow: inset 0 0 0 2px var(--verdict); }
-tr.high > td:not(.score) { box-shadow: inset 0 1px 0 var(--verdict), inset 0 -1px 0 var(--verdict); }
+tr.mine > td { background: var(--info-pane); color: var(--text); }
+tr.mine > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 tr.item > td { padding: 0; background: none; }
 .listed { background: var(--info-pane); border-radius: 5px 5px 12px 12px; padding: 0.5em 0.95em; }
 .listed p { margin: 0; line-height: 1.28; }
