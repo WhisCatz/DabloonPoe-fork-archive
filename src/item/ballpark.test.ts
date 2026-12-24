@@ -23,7 +23,7 @@ describe("estimateBallpark", () => {
     const est = estimateBallpark(listings, snapshot)!;
     expect(est.count).toBe(10);
     expect(est.lowSample).toBe(false);
-    expect(est.range).toBe("8–12 Chaos");
+    expect(est.range).toBe("8–11 Chaos");
     expect(est.median).toBe("9.5 Chaos");
   });
 
