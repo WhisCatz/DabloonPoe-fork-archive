@@ -176,8 +176,8 @@ export interface TradeRow {
   /** What is shown: the modifier line as copied, or a total ("Evasion Rating", "total maximum Life"). */
   label: string;
   /** Trade filter: a stat id ("explicit.stat_…", "pseudo.…") or an equipment filter ("ev", "pdps"…). */
-  /** alts: the same text's other stat ids, searched with id as one ("at least one of them"). */
-  target: { kind: "stat"; id: string; alts?: string[] } | { kind: "equipment"; id: string };
+  /** alts: the same text's other stat ids; weighted: combined stats (count in-overlay, weighted sum on site). */
+  target: { kind: "stat"; id: string; alts?: string[]; weighted?: string[] } | { kind: "equipment"; id: string };
   /** The item's value (negative for a "reduced" line searched as "increased"). */
   value: number;
   /** Negative as written on the item ("-13% to Cold Resistance"): searched as a minimum. */
@@ -586,6 +586,28 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
     rows.push(row);
   }
 
+  // Non-weapons (rings, gloves, quivers…) with 2+ flat elemental attack damage rolls:
+  // combined Pseudo Filter (count group in-overlay, weighted sum on the trade site).
+  if (!isWeapon && !relic) {
+    const elemAttacks = lines.filter((x) => x.id && /^adds # to # (?:fire|cold|lightning) damage to attacks$/i.test(x.english));
+    if (elemAttacks.length >= 2) {
+      const value = round(elemAttacks.reduce((a, x) => a + x.value, 0));
+      const row: TradeRow = {
+        key: "t-added_elem_attacks",
+        group: "total",
+        label: "total Added Elemental Damage to Attacks",
+        target: {
+          kind: "stat",
+          id: "custom.added_elem_attacks",
+          weighted: ["explicit.stat_1573130764", "explicit.stat_4067062424", "explicit.stat_1754445556"],
+        },
+        value,
+      };
+      linkTo(row, elemAttacks);
+      rows.push(row);
+    }
+  }
+
   // The copy counts the sockets without saying which hold a Socket-Bound augment: only the site's
   // total counts those, so both filters are offered with the same number.
   if (item.augmentSockets) {
@@ -674,8 +696,8 @@ export function presetPicks(found: TradeRows, preset: Preset, options: TradeOpti
 
 // --- Search ------------------------------------------------------------------------------------
 
-/** The trade site search for the ticked rows. */
-export function tradeQuery(found: TradeRows, picks: Picks, options: TradeOptions, item: ParsedItem): object {
+/** The trade site search for the ticked rows. `forSite`: true when opening in the browser (enables Weighted Sum). */
+export function tradeQuery(found: TradeRows, picks: Picks, options: TradeOptions, item: ParsedItem, forSite = false): object {
   if(item.gem)return gemQuery(item,SALE_TYPES.some(s=>s.id===options.saleType)?options.saleType:DEFAULT_TRADE_OPTIONS.saleType,options.states?.corrupted);
   const filters: object[] = [];
   /** A stat with a choice ("Allocates …") is asked by its option, not by a value. */
@@ -692,7 +714,23 @@ export function tradeQuery(found: TradeRows, picks: Picks, options: TradeOptions
     if (p.min !== undefined && Number.isFinite(p.min)) value.min = p.min;
     if (p.max !== undefined && Number.isFinite(p.max)) value.max = p.max;
     if (r.target.kind === "equipment") equipment[r.target.id] = value;
-    else if (r.target.alts)
+    else if (r.target.weighted) {
+      if (forSite) {
+        either.push({
+          type: "weight",
+          value,
+          filters: r.target.weighted.map((id) => ({ id, value: { weight: 1 }, disabled: false })),
+        });
+      } else {
+        const minCount = Math.min(2, r.parts?.length ?? 2);
+        const perStat: { min?: number } = value.min !== undefined ? { min: Math.max(1, Math.floor(value.min / minCount)) } : {};
+        either.push({
+          type: "count",
+          value: { min: minCount },
+          filters: r.target.weighted.map((id) => statFilter(id, perStat)),
+        });
+      }
+    } else if (r.target.alts)
       either.push({ type: "count", value: { min: 1 }, filters: [r.target.id, ...r.target.alts].map((id) => statFilter(id, value)) });
     else filters.push(statFilter(r.target.id, value));
   }
