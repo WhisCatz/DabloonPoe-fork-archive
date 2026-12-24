@@ -1,7 +1,10 @@
 //! One ephemeral screen image per explicit Wealth button invocation. No timers or files.
 //! Our windows stay on screen: Windows leaves them out of the image.
+use std::sync::Mutex;
+
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
+use crate::ocr::Image;
 use crate::win::Rect;
 use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -17,7 +20,7 @@ pub struct Capture {
     game: Size,
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 struct Size {
     width: i32,
     height: i32,
@@ -36,7 +39,56 @@ fn capture_area(game: Rect) -> Result<Rect, String> {
     if height == 1080 || height == 1440 {
         return Ok(game);
     }
-    Ok(Rect { width: width.min(height * 65 / 100), height: height * 75 / 100, ..game })
+    let (width, height) = stash_size(width, height);
+    Ok(Rect { width, height, ..game })
+}
+
+/// The top-left part of the game window that holds the stash's cells.
+fn stash_size(width: i32, height: i32) -> (i32, i32) {
+    (width.min(height * 65 / 100), height * 75 / 100)
+}
+
+/// The stash part of the last screen read's image, for the overlay to look for the Currency tab in.
+/// In memory only: taken once, or replaced by the next read's.
+static STASH: Mutex<Option<(u64, Image)>> = Mutex::new(None);
+
+/// The sizes the overlay needs with that image.
+#[derive(Clone, Serialize)]
+pub struct Stash {
+    width: i32,
+    height: i32,
+    /// Its top-left corner on the screen.
+    x: i32,
+    y: i32,
+    game: Size,
+}
+
+/// Keeps the stash part of a screen read's image: the screen is never captured a second time for
+/// it. None (nothing kept) at heights reader.ts can't read.
+pub fn keep_stash(session: u64, image: &Image, (x, y): (i32, i32)) -> Option<Stash> {
+    let part = stash_part(image);
+    let stash = part.as_ref().map(|p| Stash { width: p.width, height: p.height, x, y, game: Size { width: image.width, height: image.height } });
+    *STASH.lock().unwrap_or_else(|e| e.into_inner()) = part.map(|p| (session, p));
+    stash
+}
+
+fn stash_part(image: &Image) -> Option<Image> {
+    if !HEIGHTS.contains(&image.height) {
+        return None;
+    }
+    let (width, height) = stash_size(image.width, image.height);
+    let row = (image.width * 4) as usize;
+    let pixels = image.pixels.chunks_exact(row).take(height as usize).flat_map(|r| &r[..(width * 4) as usize]).copied().collect();
+    Some(Image { width, height, pixels })
+}
+
+/// The pixels of `keep_stash`, given once, and only for the read in progress.
+#[tauri::command]
+pub fn screen_read_stash(session: u64) -> Result<tauri::ipc::Response, ()> {
+    match STASH.lock().unwrap_or_else(|e| e.into_inner()).take() {
+        Some((of, image)) if of == session => Ok(tauri::ipc::Response::new(image.pixels)),
+        _ => Err(()),
+    }
 }
 
 static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -122,6 +174,23 @@ mod tests {
         assert_eq!(size(2560, 1377), Ok((-7, 5, 895, 1032)));
         assert_eq!(size(1920, 1079), Err("The game is 1079 px high: only heights from 1080 to 2880 are supported.".into()));
         assert!(size(5120, 2881).is_err());
+    }
+
+    #[test]
+    fn a_screen_read_hands_over_its_own_image_once() {
+        // Each pixel holds its position: the part kept is the top-left one.
+        let image = |width: i32, height: i32| Image { width, height, pixels: (0..width * height).flat_map(i32::to_le_bytes).collect() };
+        let part = stash_part(&image(1920, 1080)).unwrap();
+        assert_eq!((part.width, part.height, part.pixels.len()), (702, 810, 702 * 810 * 4));
+        assert_eq!(part.pixels[702 * 4..702 * 4 + 4], 1920i32.to_le_bytes());
+        assert!(stash_part(&image(1600, 900)).is_none());
+
+        assert!(keep_stash(7, &image(1920, 1080), (-7, 5)).is_some_and(|s| (s.x, s.y, s.game.width, s.game.height) == (-7, 5, 1920, 1080)));
+        assert!(screen_read_stash(7).is_ok());
+        assert!(screen_read_stash(7).is_err());
+        // Another read's image is never given.
+        keep_stash(8, &image(1920, 1080), (0, 0));
+        assert!(screen_read_stash(9).is_err());
     }
 
     /// With real windows on this screen (a white square, under a second): `cargo test wealth -- --ignored`.

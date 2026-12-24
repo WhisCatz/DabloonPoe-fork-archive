@@ -9,20 +9,30 @@ Public reference measurement is reproducible on Windows with `powershell -File s
 Reference policy: https://www.pathofexile.com/developer/docs (screen/clipboard reading once per manual press). No game inputs, memory, network interception, scheduled capture or automatic retry.
 
 ## Patch 1.0.1 (23 December 2026)
-GGG's notes say "Updated the Currency Stash Tab art", nothing about its slots. No capture of the new tab was available: the layout, frame and empty-slot data are still those of the previous one. The reader checks the frames, not which item is in each slot, so a tab whose slots had been swapped would be read under the wrong names: the panel says so until a real capture has been compared. New art that hides the frames refuses the read, and an empty slot that no longer matches is unreadable, never zero.
+The patch redrew the background of the Currency tab. Compared, cell by cell, with two real 1440 px high captures of one stash (private), before (20 December) and after (24 December 2026): the cells are at the same place, with the same currency in each of the 37 named slots and the same digits, and the five slots empty on both are the same pixel for pixel (a difference of 1 at most). What changed is the art around the cells, which the frame template covers too: 36 cells of 51 matched where 41 were needed, so every read was refused.
+
+`frames.json` now holds two frames, the old one and the one of the new tab (the median of its 51 square cells); the one that fits the tab best is used. The old one stays: no live game shows it any more, but the older samples are read with it. A tab is accepted only if its cells also show the frame's own lights and darks (`framed`): an even dark area is no longer close enough to a frame. `empty-templates.json` has ten more slots at 1440, from these two captures. Any other empty slot is unreadable, never zero.
+
+On the new capture: 31 counts of 31 right, 6 empty slots of 6, none wrong. On the older one, which nothing was adjusted on: 27 of 28 counts, one unreadable (its four new empty slots were then added to the templates). The 14 free slots at the bottom and the large one in the middle hold whatever the player puts there: they have no name and aren't read. Resized to 1080-2880 and made darker or brighter (simulated, not real captures): no wrong count. No real capture of the new tab at another height has been seen: a notice says so at 1080, and the notice of the new sizes covers the others.
+
+## Second look at 1080 and 1440 (`checkCounts` in `reader.ts`)
+The readers of 1080 and 1440 could lose digits on a darker or softer image (170 read 1), without a doubt being raised. Every count is now also read by `tall-digits.ts`. A count is kept when that second look is certain of it, or sees the same digits and no place where one more could be hidden. Two counts that contradict each other are unreadable, unless the first only lost digits. On the seven public samples it only adds counts. With them, the private captures and all of these resized or made darker or brighter (simulated): about 2,500 counts read, none wrong.
+
+## Alt + B on the Currency tab (`stash-labels.ts`)
+The screen read looks for text, and this tab has none but its counts. The same single capture is therefore also shown to `readCurrency`: `lib.rs` sends `screen-stash` before the text recognition starts, the overlay takes the pixels once (`screen_read_stash`, in memory only), and a tab that is recognised gets its prices in its cells. Any other screen is refused by the layout check and goes on as before.
 
 ## Other window heights (`tall-digits.ts`)
-1080 and 1440 keep their own readers, unchanged. Every other height from 1080 to 2880 goes through `tall-digits.ts`. Below 1080 or above 2880, `wealth.rs` refuses before any capture. For these heights it captures only the left part of the window, where the cells are: 9 MB at 3840x2160 instead of 33, less than a full 1440 capture.
+1080 and 1440 keep their own readers, checked by this one. Every other height from 1080 to 2880 goes through `tall-digits.ts`. Below 1080 or above 2880, `wealth.rs` refuses before any capture. For these heights it captures only the left part of the window, where the cells are: 9 MB at 3840x2160 instead of 33, less than a full 1440 capture.
 
 The game scales its interface with the window height, so the cells are found with the 1440 layout times the scale. The digits are different: shrinking a real 4K capture to 1440 and reading it with the 1440 templates gave wrong counts (digits lost at the start or the end), and so did reading it at its own size. Instead, the 1080 grayscale templates are compared with the image at every quarter of a pixel, on each glyph's strokes and outline only. One text size, in-between ones included, is chosen for the whole tab.
 
-A count is kept only if every glyph matches at 0.75 or more, its strokes are all white, and no further digit could be hidden in the art after it (a place where 70 % of some digit's strokes would be white). Otherwise it is unreadable. Empty slots are always unreadable at these heights: the empty templates are for 1080 and 1440.
+A count is kept only if every glyph matches at 0.75 or more, its strokes are all white, and no further digit could be hidden in the art after it (a place where 70 % of some digit's strokes would be white with something of its black outline, or 90 % without). Otherwise it is unreadable. Empty slots are always unreadable at these heights: the empty templates are for 1080 and 1440.
 
 Measured, counters read / unreadable / wrong:
 
 | Image | Read | Unreadable | Wrong |
 |---|---|---|---|
-| Real 3840x2160 capture (private, strong HDR-like colours), 25 counters | 20 | 5 | 0 |
+| Real 3840x2160 capture (private, strong HDR-like colours), 25 counters | 22 | 3 | 0 |
 | Real 3439x1439 ultrawide capture (public), 27 counters | 26 | 1 | 0 |
 | The captures above and the public samples resized to 1100-2880, some brightened: simulated, not real captures | about 2,900 | - | 0 |
 

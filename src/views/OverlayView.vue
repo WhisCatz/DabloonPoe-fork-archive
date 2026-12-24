@@ -20,6 +20,8 @@ import MapCheckView from "../components/MapCheckView.vue";
 import { isMapItem } from "../item/map-check";
 import { profileRules, saveProfileRules } from "../profiles";
 import type { MapCheck } from "../settings";
+import { readCurrency } from "../wealth/reader";
+import { shortPrice, stashLabels, type Stash } from "../wealth/stash-labels";
 import { inList, matchNames, noteAnchor, unpricedRewards, type ScreenLine } from "../item/screen-read";
 import { inTooltip, wellNotes } from "../item/screen-base";
 import { hasModPool, readTiers, screenItem } from "../item/screen-families";
@@ -467,6 +469,12 @@ onMounted(async () => {
   );
   unlisteners.push(await listen("ocr-cancelled", () => { ocrRevision++; screenRead.value = null; }));
   unlisteners.push(
+    // The image of a screen read, before its text: is the game's Currency tab on it?
+    await listen<{ session: number; window: string; stash: Stash }>("screen-stash", ({ payload }) => {
+      if (forMe(payload.window)) stashRead = { session: payload.session, shown: showStashLabels(payload.stash, payload.session) };
+    }),
+  );
+  unlisteners.push(
     await listen<{ lines: ScreenLine[]; error: string | null; window: string; auto: boolean; session: number }>("screen-read", async ({ payload }) => {
       if (!forMe(payload.window)) return;
       const revision = ocrRevision;
@@ -475,6 +483,9 @@ onMounted(async () => {
         if (!(await showPriceLabels(payload.lines, true, payload.session)) && !(await showTierLabels(payload.lines, payload.session))) invoke("hide_labels").catch(() => {});
         return;
       }
+      // The game's Currency tab: its prices are already there, or about to be.
+      if (stashRead?.session === payload.session && (await stashRead.shown)) return;
+      if (revision !== ocrRevision) return;
       // Priced items on screen (the Runeshape tome's runes…): their prices beside each line,
       // over the game, instead of this panel.
       if (await showPriceLabels(payload.lines, false, payload.session)) return;
@@ -551,6 +562,36 @@ onUnmounted(() => {
   window.removeEventListener("resize", onResize);
   window.removeEventListener("tooltip-space", onTooltipSpace);
 });
+/** The last screen read whose image was looked at for the Currency tab. */
+let stashRead: { session: number; shown: Promise<boolean> } | undefined;
+/**
+ * The Currency tab, from the image of the same screen read: a price in each stack's cell, the total
+ * above. False when that tab isn't on screen, or without prices: the read goes on as for anything else.
+ */
+async function showStashLabels(stash: Stash, session: number): Promise<boolean> {
+  const units = settings.value?.prices?.enabled ? settings.value.prices.units : [];
+  try {
+    const data = new Uint8Array(await invoke<ArrayBuffer>("screen_read_stash", { session }));
+    const quote = prices.snapshot;
+    if (!quote || !units.length) return false;
+    const rows = readCurrency({ width: stash.width, height: stash.height, data, game: stash.game });
+    const { labels, total, unreadable, unpriced } = stashLabels(rows, stash, quote, units, !!settings.value?.screenReadBest);
+    if (!labels.length) return false;
+    const left = [unreadable && t("{n} unreadable", { n: unreadable }), unpriced && t("{n} without a price", { n: unpriced })].filter(Boolean).join(", ");
+    const { size } = rows[0]!;
+    const x = Math.min(...rows.map((r) => r.x)) + stash.x, y = Math.min(...rows.map((r) => r.y)) + stash.y;
+    const height = Math.round(size / 4);
+    const above = (text: string, line: number, muted: boolean) => labels.push({ x, y: Math.round(y - line * size * 0.36), height, text, muted });
+    above([t("Total: {price}", { price: shortPrice(total, units, quote.units) || "?" }), left].filter(Boolean).join(" · "), 1, false);
+    above(t("Experimental OCR: a line may be missed or misread"), 2, true);
+    // A rejected label session must never fall back to reopening the OCR panel.
+    await invoke("show_labels", { session, labels, names: [] }).catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Price labels beside the priced items a screen read found, over the game (labels window).
  * False when there's none: the screen read panel shows the modifiers instead.

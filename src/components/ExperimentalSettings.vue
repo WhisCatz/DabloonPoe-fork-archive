@@ -56,6 +56,7 @@ onUnmounted(() => unlisten?.());
         }}</span>
       </span>
     </label>
+    <p class="help">{{ t("On the game's Currency tab: the price of each stack in its cell, and the total.") }}</p>
     <p class="help">{{ t("Each screen read needs its own key press. The labels hide as soon as you press a key, click or scroll, when you leave the game, and after 10 seconds at most. Press the shortcut again to read the page again.") }}</p>
     <label class="check sub" :class="{ off: !settings.screenRead }">
       <input type="checkbox" :checked="settings.screenReadBest" :disabled="!settings.screenRead" @change="setBest({ screenReadBest: !settings.screenReadBest })" />

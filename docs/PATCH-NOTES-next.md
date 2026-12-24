@@ -13,7 +13,9 @@
 - Crafting: what the exchange names before the game data describes it is listed as having no verified rule yet. It is no longer left out, or said not to be used on an item.
 - Texts of a few runes and Alloys no longer have two words stuck together.
 - Trade: prices with long decimals are rounded on screen only. The price sent and compared stays exact.
-- Wealth: patch 1.0.1 changed the look of the Currency tab. A notice asks to compare the counts with the game; an amount that can't be recognised is never saved.
+- Screen read (Alt + B): new on the game's Currency tab. The price of each stack shows in its cell and the total above, for the tab's own slots. "?" is an amount that can't be read for certain, "–" a currency without a price; neither is in the total. The free slots at the bottom aren't read.
+- Wealth: the Currency tab is recognised again, patch 1.0.1 had changed its look. Checked on a real capture of the new tab, 1440 px high; at 1080, a notice asks to compare the counts with the game, as at the other sizes.
+- Wealth: more amounts are read over bright item art, at every size. At 1080 and 1440, each amount is checked by a second method: one that loses a digit is no longer kept.
 - Data built from an older game version no longer replaces newer data, even when it was built later.
 
 # 0.3.40

@@ -959,7 +959,7 @@ export const ES: Record<string, string> = {
   "The item's price on the trade site, with its search editable in the overlay.": "El precio del objeto en el sitio de comercio, con su búsqueda editable en el overlay.",
   "Opens the item's search on the trade site, in your browser.": "Abre la búsqueda del objeto en el sitio de comercio, en su navegador.",
   "A waystone or tablet copied with the mod check: mark its modifiers brick, dangerous or wanted for your build.": "Una piedra guía o una tablilla copiada con la revisión de mods: marque sus modificadores como injugables, peligrosos o deseados para su build.",
-  "On the Runeshape tome, each rune's price. At the Well of Souls, the tier of each option. Experimental: it reads the screen (Windows OCR) and may miss or misread a line.": "En el tomo Runeshape, el precio de cada runa. En el Pozo de las almas, el grado de cada opción. Experimental: lee la pantalla (OCR de Windows) y puede omitir una línea o leerla mal.",
+  "On the Runeshape tome, each rune's price. In your Currency tab, what each stack is worth. At the Well of Souls, the tier of each option. Experimental: it reads the screen (Windows OCR) and may miss or misread a line.": "En el tomo Runeshape, el precio de cada runa. En tu pestaña Currency, lo que vale cada montón. En el Pozo de las almas, el grado de cada opción. Experimental: lee la pantalla (OCR de Windows) y puede omitir una línea o leerla mal.",
   "Types /hideout in the game chat.": "Escribe /hideout en el chat del juego.",
   "Set a key in the Options": "Defina una tecla en las Opciones",
   "(no key set)": "(sin tecla definida)",

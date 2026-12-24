@@ -56,6 +56,7 @@
     "allow-remember-overlay-position",
     "allow-open-options",
     "allow-open-help",
+    "allow-screen-read-stash",
     "allow-show-labels",
     "allow-hide-labels"
   ]
