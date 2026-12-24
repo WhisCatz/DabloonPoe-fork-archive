@@ -129,8 +129,12 @@ watch(league, (name) => {
   onLayout();
 });
 
+/** Compact Sidekick-style 2-column price check is active. */
+const isTradePanel = computed(() => !!item.value && tradeMode.value && !market.value && !advancedView.value && !screenRead.value);
+const TRADE_WIDTH = 780;
+
 /** Unscaled width of the content. */
-const contentWidth = () => COLUMN_WIDTH * columns.value;
+const contentWidth = () => (isTradePanel.value ? TRADE_WIDTH : COLUMN_WIDTH * columns.value);
 
 const savedScale = () => settings.value?.overlay.scale ?? 1;
 
@@ -158,7 +162,7 @@ onUnmounted(() => window.removeEventListener("resize", measureActions));
 const panelStyle = computed(() => ({
   ...(actionsRoom.value ? { "--actions-room": `${actionsRoom.value}px` } : {}),
   width: detached.value ? "100vw" : `${contentWidth() * zoom.value}px`,
-  height: detached.value ? "100vh" : undefined,
+  height: detached.value || isTradePanel.value ? "100vh" : undefined,
   fontSize: `${BASE_FONT_SIZE * zoom.value}px`,
   ...(frameAt("title") ? { "--head-tint": frameAt("title") } : {}),
   ...(frameAt("border") ? { "--frame": frameAt("border") } : {}),
@@ -220,6 +224,11 @@ async function show(keepColumns = false, ocrSession?: number, how: How = {}) {
   await nextTick();
   const maxHeight = await invoke<number>("overlay_max_height");
   if (!lifetime.current(ticket)) return;
+  if (isTradePanel.value) {
+    const tradeHeight = Math.min(maxHeight, Math.max(460, Math.round(maxHeight * 0.62)));
+    await fitWindow(contentWidth() * zoom.value, tradeHeight, how, ticket, ocrSession);
+    return;
+  }
   let height = measure();
   if (height > maxHeight && settings.value?.overlay.twoColumns !== false && !tradeMode.value && !advancedView.value) {
     // Too tall for the game window: prefixes and suffixes side by side.
@@ -642,8 +651,7 @@ async function refit() {
 /** Magnifier: the price check instead of the mods, and back. */
 async function toggleTrade() {
   tradeMode.value = !tradeMode.value;
-  await nextTick();
-  onLayout();
+  await refit();
 }
 
 /** Opens the item's search on the official trade site with the usual ticks (Alt + T). */
@@ -664,7 +672,7 @@ async function searchTrade() {
   <div
     ref="panel"
     class="panel"
-    :class="{ pinned, detached, dragging }"
+    :class="{ pinned, detached, dragging, trade: isTradePanel }"
     :style="panelStyle"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
@@ -788,6 +796,7 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
 /* The item's colour around the window (Options → Item check): twice as thick as the plain edge. */
 .panel[style*="--frame"] { box-shadow: inset 0 0 0 2px var(--frame); }
 .panel.detached { max-height: none; }
+.panel.trade { display: flex; flex-direction: column; overflow: hidden; }
 .panel.dragging { cursor: move; }
 .error { box-sizing: border-box; display: flex; align-items: center; min-height: 2.7em; margin: 0; padding: 0.4em var(--actions-room, 8.4rem) 0.4em 0.9em; background: var(--pane); border-radius: 12px 12px 5px 5px; color: var(--bad); }
 /* A narrow overlay: the tabs wrap before the buttons. */
