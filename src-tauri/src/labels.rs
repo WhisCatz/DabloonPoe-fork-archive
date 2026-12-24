@@ -80,6 +80,9 @@ pub struct Label {
     /// The most expensive line of the list: drawn in the chosen colour.
     #[serde(default)]
     pub best: bool,
+    /// The width of the stash cell this price is written in, at its bottom; 0: beside a line.
+    #[serde(default)]
+    pub cell: i32,
 }
 
 /// The screen area to read again, in screen pixels.

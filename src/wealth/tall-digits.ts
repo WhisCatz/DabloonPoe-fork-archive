@@ -17,6 +17,10 @@ const MIN_KEPT = 0.75;
 const MIN_STROKES = 0.9;
 /** From this share on, one more digit may be hidden in the art after the count. */
 const MAX_HIDDEN = 0.7;
+/** Unless its outline is missing: the game draws a digit's black outline over the art too. Plain white
+ * art (this share of the strokes or more) could still hide anything. */
+const MIN_OUTLINED = 0.45;
+const PLAIN_WHITE = 0.9;
 const MAX_GLYPHS = 7;
 /** In-game text sizes between two template sets (normal, large, very large). */
 const TEXT_SCALES = [0.92, 1, 1.08, 1.16];
@@ -139,14 +143,18 @@ function first(g: Float32Array, set: TemplateSet, text: number, step = 1): Hit |
   return best(g, set, at(set.startX[0] - 1), at(set.startX[1] + 1), at(set.baseline[0] - 1) - slack, at(set.baseline[1] + 1) + slack, step);
 }
 
-/** The text of one count; null when nothing certain is read. */
-function readCount(g: Float32Array, set: TemplateSet, text: number): string | null {
+/** One count: the glyphs seen, whether they are certain, and whether one more may be hidden after them. */
+export interface Reading { text: string; sure: boolean; more?: boolean }
+
+function readCount(g: Float32Array, set: TemplateSet, text: number): Reading {
   const slack = Math.max(3, Math.round(set.height / 4)) * Q;
-  let read = "", level = Infinity, last: Hit | null = null;
+  let read = "", sure = true, level = Infinity, last: Hit | null = null;
   let hit = first(g, set, text);
   while (hit && hit.score >= MIN_SCORE && read.length < MAX_GLYPHS) {
     const at = start(set, hit.bottom, hit.x), own = brightness(g, hit.t, at);
-    if (hit.score < MIN_KEPT || strokes(g, hit.t, at, own) < MIN_STROKES) return null;
+    // The digits of a count are equally white: what is far darker is the end of the count.
+    if (last && own < level / 2) break;
+    if (hit.score < MIN_KEPT || strokes(g, hit.t, at, own) < MIN_STROKES) sure = false;
     read += hit.t.glyph;
     level = Math.min(level, own);
     last = hit;
@@ -154,7 +162,7 @@ function readCount(g: Float32Array, set: TemplateSet, text: number): string | nu
     const next = hit.x + (hit.t.w - 2) * Q;
     hit = best(g, set, next - 2, next + slack, hit.bottom - 1, hit.bottom + 1);
   }
-  if (!last) return null;
+  if (!last) return { text: "", sure: false };
   // One more digit, alone or behind a decimal point, hidden by bright art? Its strokes would
   // all be white: art that could be one makes the count unreadable rather than too short.
   const next = last.x + (last.t.w - 2) * Q;
@@ -162,17 +170,18 @@ function readCount(g: Float32Array, set: TemplateSet, text: number): string | nu
     for (const t of set.templates) {
       if (t.glyph === "." || x + t.w * Q > STRIDE) continue;
       const at = start(set, b, x);
-      if (at >= 0 && strokes(g, t, at, level) >= MAX_HIDDEN) return null;
+      const white = at >= 0 ? strokes(g, t, at, level) : 0;
+      if (white >= PLAIN_WHITE || (white >= MAX_HIDDEN && match(g, t, at) >= MIN_OUTLINED)) return { text: read, sure: false, more: true };
     }
-  return read;
+  return { text: read, sure };
 }
 
 /**
- * The counts of these cells (their top-left corners in the image), null where unreadable.
+ * The counts of these cells (their top-left corners in the image), certain or not.
  * `height`: the game window's. The text size is one game setting: the one whose digits fit all
  * the cells best is used for all.
  */
-export function readTallCounts(image: ImageData, cells: Array<{ x: number; y: number }>, height: number): Array<string | null> {
+export function readTallCounts(image: ImageData, cells: Array<{ x: number; y: number }>, height: number): Reading[] {
   const scale = height / 1080;
   let choice: { set: TemplateSet; text: number; grids: Float32Array[] } | null = null, most = 0;
   for (const text of TEXT_SCALES) {
@@ -183,5 +192,5 @@ export function readTallCounts(image: ImageData, cells: Array<{ x: number; y: nu
     }
   }
   const { set, text, grids } = choice ?? {};
-  return set && text && grids ? grids.map((g) => readCount(g, set, text)) : cells.map(() => null);
+  return set && text && grids ? grids.map((g) => readCount(g, set, text)) : cells.map(() => ({ text: "", sure: false }));
 }

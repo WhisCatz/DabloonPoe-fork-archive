@@ -4,9 +4,10 @@ import references from "./empty-templates.json";
 import type { ImageData } from "./glyphs";
 const templates = references.map(t => ({ ...t, pixels: Uint8Array.from(atob(t.data), c => c.charCodeAt(0)) }));
 export function recognizedEmpty(image: ImageData, slot: string, x: number, y: number): boolean {
-  const scale = image.height / 1440;
+  // The image can be only the left part of the game window.
+  const height = (image.game ?? image).height, scale = height / 1440;
   for (const ref of templates) {
-    if (ref.slot !== slot || ref.height !== image.height) continue;
+    if (ref.slot !== slot || ref.height !== height) continue;
     for (let oy=-16; oy<=16; oy++) for (let ox=-16; ox<=16; ox++) {
       let index=0, difference=0, failed=false;
       for (let yy=8; yy<84 && !failed; yy+=4) for (let xx=8; xx<84; xx+=4) {

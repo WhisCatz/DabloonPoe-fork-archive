@@ -7,6 +7,7 @@ const COMMANDS: &[&str] = &[
     "hide_note",
     "edit_note",
     "wealth_capture",
+    "screen_read_stash",
     "played_answers",
     "send_played",
     "show_overlay",

@@ -19,11 +19,18 @@ interface Label {
   live?: boolean;
   /** The most expensive line: in the chosen colour. */
   best?: boolean;
+  /** The width of the stash cell the price is written in; 0: beside a line. */
+  cell?: number;
 }
 const labels = ref<Label[]>([]);
 /** Hidden while the game isn't in front (the window stays on top of everything). */
 const away = ref(false);
 let enabled = false;
+/** Beside the line read, or along the bottom of its cell, small enough to stay in it. */
+const place = (l: Label) =>
+  l.cell
+    ? { left: `${l.x / dpr()}px`, width: `${l.cell / dpr()}px`, top: `${(l.y + l.height) / dpr()}px`, fontSize: `${(l.cell * 0.17) / dpr()}px` }
+    : { left: `${l.x / dpr() + 10}px`, top: `${(l.y + l.height / 2) / dpr()}px` };
 const bestColor = ref("var(--accent)");
 let unlisten: UnlistenFn | undefined;
 let unlistenSettings: UnlistenFn | undefined;
@@ -62,8 +69,8 @@ onUnmounted(() => {
       v-for="(l, i) in labels"
       :key="i"
       class="tag"
-      :class="{ muted: l.muted, best: l.best }"
-      :style="{ '--best': bestColor, left: `${l.x / dpr() + 10}px`, top: `${(l.y + l.height / 2) / dpr()}px` }"
+      :class="{ muted: l.muted, best: l.best, cell: l.cell }"
+      :style="{ '--best': bestColor, ...place(l) }"
       ><template v-if="l.live"><span class="dot" :class="{ reading }" aria-hidden="true"></span><b class="on">OCR ON</b> · </template>{{ l.text }}</span
     >
   </div>
@@ -81,5 +88,6 @@ html.labels, html.labels body { background: transparent !important; overflow: hi
 .on { color: var(--good); }
 /* The best one: its colour, a thick rim and a heavier text. */
 .tag.best { color: var(--best); border: 2px solid var(--best); font-weight: 800; background: var(--lead-solid); }
+.tag.cell { box-sizing: border-box; transform: translateY(-100%); padding: 0.05em 0; border-radius: 0.3em; text-align: center; box-shadow: none; }
 .tag.muted { color: var(--muted); background: var(--pane-solid); font-weight: 400; font-size: calc(var(--u) * 0.9); }
 </style>

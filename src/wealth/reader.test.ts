@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
 // @ts-expect-error Node-only fixture harness
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { readCurrency } from "./reader";
 import type { ImageData } from "./glyphs";
 import layout from "./currency-layout.json";
 import frames from "./frames.json";
+import empties from "./empty-templates.json";
 import digits from "./digits-1080.json";
 
 declare const process: { env: Record<string, string | undefined> };
@@ -46,8 +47,8 @@ function resized(image: ImageData, height: number): ImageData {
 
 /** A drawn Currency tab: every frame, then these counts by slot, white on a dark cell. `art`
  * paints white from this template pixel of the slot's count on. */
-function drawn(width: number, height: number, counts: Record<string, string>, art: Record<string, number> = {}): ImageData {
-  const data = new Uint8Array(width * height * 4), scale = height / 1440, ring = decode(frames[0]!.data), size = frames[0]!.width;
+function drawn(width: number, height: number, counts: Record<string, string>, art: Record<string, number> = {}, frame = 0): ImageData {
+  const data = new Uint8Array(width * height * 4), scale = height / 1440, ring = decode(frames[frame]!.data), size = frames[frame]!.width;
   const put = (x: number, y: number, v: number) => data.fill(v, (y * width + x) * 4, (y * width + x) * 4 + 3);
   for (const [dx, dy] of layout.signature) {
     const slot = `${dx},${dy}`, x0 = Math.round((layout.origin[0]! + dx!) * scale), y0 = Math.round((layout.origin[1]! + dy!) * scale);
@@ -92,6 +93,61 @@ describe("windows that are neither 1080 nor 1440 px high", { timeout: 60_000 }, 
   });
   it.each([[1920, 1079], [5120, 2881], [2160, 2160]])("refuses %i × %i", (width, height) => {
     expect(() => readCurrency({ width: 1, height: 1, data: new Uint8Array(4), game: { width, height } })).toThrow(/dimensions/);
+  });
+});
+
+/** The placeholder of an empty slot, painted from its template (every fourth pixel, as compared). */
+function paintEmpty(image: ImageData, slot: string, at = slot) {
+  const { data: raw } = [...empties].reverse().find((e) => e.slot === slot && e.height === image.height)!;
+  const pixels = decode(raw), [dx, dy] = at.split(",").map(Number) as [number, number];
+  const x0 = layout.origin[0]! + dx, y0 = layout.origin[1]! + dy;
+  for (let y = 0; y < 76; y++) for (let x = 0; x < 76; x++) for (let c = 0; c < 3; c++)
+    image.data[((y0 + 8 + y) * image.width + x0 + 8 + x) * 4 + c] = pixels[((y >> 2) * 19 + (x >> 2)) * 3 + c]!;
+}
+
+// The tab as patch 1.0.1 draws it: its frame, measured on a real 1440 capture, and its empty slots.
+describe("the Currency tab of patch 1.0.1", { timeout: 60_000 }, () => {
+  const counts = { "0,0": "135", "81,0": "16", "0,90": "3268", "450,90": "4", "720,207": "50", "540,207": "869" };
+  // Drawn this way, the other slots have their frame covered by their neighbours'.
+  const empty = ["162,0", "162,360", "270,90", "360,90", "405,180"];
+  const read = (image: ImageData) => Object.fromEntries(readCurrency(image).filter((r) => r.count.kind !== "unknown").map((r) => [r.slot, r.count.kind === "exact" ? String(r.count.value) : "K"]));
+
+  it.each([[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]])("reads its counts at %i × %i, the whole image or the stash part", (width, height) => {
+    const image = drawn(width, height, counts, {}, 1);
+    expect(read(image)).toEqual(counts);
+    expect(read(part(image))).toEqual(counts);
+  });
+  it("says zero for a slot's own empty picture only", () => {
+    const image = drawn(2560, 1440, counts, {}, 1);
+    for (const slot of empty) paintEmpty(image, slot);
+    // Another slot's picture proves nothing here, and a plain dark cell nothing at all.
+    paintEmpty(image, "270,90", "639,0");
+    const zeros = Object.fromEntries(empty.map((slot) => [slot, "0"]));
+    expect(read(image)).toEqual({ ...counts, ...zeros });
+    expect(read(part(image))).toEqual({ ...counts, ...zeros });
+  });
+  it("is still refused with half of it covered", () => {
+    const image = drawn(2560, 1440, counts, {}, 1);
+    for (let y = 0; y < 1440; y++) image.data.fill(8, (y * 2560 + 330) * 4, (y * 2560 + 900) * 4);
+    expect(() => readCurrency(image)).toThrow(/layout/);
+  });
+  it("says where each cell is", () => {
+    const row = readCurrency(drawn(2560, 1440, counts, {}, 1)).find((r) => r.slot === "81,90")!;
+    expect([row.x, row.y, row.size]).toEqual([121, 283, 92]);
+  });
+  // Real captures of one stash, after and before the patch: private, never committed. WEALTH_FIXTURES as below.
+  it.skipIf(!process.env.WEALTH_FIXTURES || !existsSync(`${process.env.WEALTH_FIXTURES}/wealth-patch101.bgra`)).each([["patch101", 1237, []], ["before101", 1265, ["450,0"]]])("reads the named slots of the real capture %s, and no wrong count once resized or darker", { timeout: 300_000 }, (name, width, unreadable) => {
+    const prefix = `${process.env.WEALTH_FIXTURES}/wealth-${name}`;
+    const expected = JSON.parse(readFileSync(`${prefix}-expected.json`, "utf8")).slots as Record<string, number>;
+    const image: ImageData = { width, height: 1440, data: new Uint8Array(readFileSync(`${prefix}.bgra`)), game: { width: 2560, height: 1440 } };
+    expect(Object.fromEntries(readCurrency(image).map((r) => [r.slot, r.count.kind === "exact" ? r.count.value : null]))).toEqual({ ...expected, ...Object.fromEntries(unreadable.map((slot) => [slot, null])) });
+    for (const height of [1080, 1200, 1377, 1440, 2160, 2880]) for (const gain of [0.8, 1, 1.3]) {
+      const other = resized(image, height);
+      other.data = other.data.map((v, i) => (i % 4 === 3 ? v : Math.min(255, Math.round(v * gain))));
+      const rows = readCurrency({ ...other, game: { width: Math.round((height * 16) / 9), height } });
+      expect(rows.filter((r) => r.count.kind !== "unknown" && !(r.count.kind === "exact" && r.count.value === expected[r.slot]))).toEqual([]);
+      expect(rows.filter((r) => r.count.kind === "exact").length).toBeGreaterThanOrEqual(20);
+    }
   });
 });
 
