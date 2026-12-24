@@ -22,14 +22,12 @@ const features = computed<Feature[]>(() => {
   const s = props.settings;
   const keys = s?.shortcuts;
   const list: (Feature | false)[] = [
-    { icon: "palette", name: "Theme", noKey: true, text: "Choose Stained glass (default), Slate and gold (sober: dark stone, thin gold lines), Amethyst and gold, or Minimal in Options > Language and window. The theme is saved for all windows; screen note styles and the colours you chose are preserved." },
-    { icon: "notebook-pen", name: "Notepad", key: keys?.notepad, text: "Choose title, format and screen style before saving. New notes start with transparent backgrounds. Save plain text, bullets or tasks locally, each with a title; deleting a note asks for confirmation. Pin styled screen notes, with or without their title; drag or resize them while the main menu is focused; otherwise they lock and let clicks pass through." },
-    { icon: "coins", name: "Wealth", noKey: true, text: "Send /played returns to Wealth with its result while the game remains in front. Refresh stays a separate click." },
+    { icon: "palette", name: "Theme", noKey: true, text: "Choose Stained glass (default), Slate and gold (sober: dark stone, thin gold lines), Amethyst and gold, or Minimal in Options > Window. The theme is saved for all windows; the colours you chose are preserved." },
     {
       icon: "search",
       name: "Mod check",
       key: keys?.modCheck,
-      text: "Hover an item in game and press it: its modifiers' tiers, what each currency can still add (click one in the bar), your tier rules in colour.",
+      text: "Hover an item in game and press it: its modifiers' tiers, weapon DPS, gear comparison, and your tier rules in colour.",
     },
     {
       icon: "coins",
@@ -38,16 +36,10 @@ const features = computed<Feature[]>(() => {
       text: "The item's price on the trade site, with its search editable in the overlay.",
     },
     {
-      icon: "hammer",
-      name: "Advanced Crafting",
-      key: keys?.advancedCrafting,
-      text: "Every crafting method in one place, by family, with a search: what works on the item, why not, and its possible results. Chain steps on a simulated copy with their cost. Method 1, experimental, guides you towards the item you choose. Open it with the hammer on an item or in its price check, or give it a shortcut. Nothing is crafted in the game.",
-    },
-    {
       icon: "search",
       name: "Advanced Trading",
       key: keys?.advancedTrading,
-      text: "The trade site's whole search in the overlay: every filter, every modifier, groups of modifiers, sort orders and the bulk exchange. Filled from the item you copied, or empty without one. Open it from the price check or give it a shortcut. It only searches when you press Search.",
+      text: "The trade site's whole search in the overlay: every filter, every modifier, groups of modifiers and sort orders. Filled from the item you copied, or empty without one. Open it from the price check or give it a shortcut. It only searches when you press Search.",
     },
     {
       icon: "globe",
@@ -55,29 +47,11 @@ const features = computed<Feature[]>(() => {
       key: keys?.tradeSite,
       text: "Opens the item's search on the trade site, in your browser.",
     },
-    {
-      icon: "house",
-      name: "Travel to a seller's hideout",
-      noKey: true,
-      text: "Optional, off by default, at your own risk: a house button next to the offers. GGG hasn't documented it for other apps, and your account could be sanctioned. Read Options → Price check before turning it on.",
-    },
-    {
-      icon: "map",
-      name: "Map check",
-      noKey: true,
-      text: "A waystone or tablet copied with the mod check: mark its modifiers brick, dangerous or wanted for your build.",
-    },
     !!s?.screenRead && {
       icon: "eye",
       name: "Screen read",
       key: keys?.screenRead,
       text: "On the Runeshape tome, each rune's price. In your Currency tab, what each stack is worth. At the Well of Souls, the tier of each option. Experimental: it reads the screen (Windows OCR) and may miss or misread a line.",
-    },
-    !!s?.chatCommands && {
-      icon: "house",
-      name: "Go to hideout",
-      key: keys?.hideout,
-      text: "Types /hideout in the game chat.",
     },
   ];
   return list.filter((f): f is Feature => !!f);
@@ -103,7 +77,7 @@ const isSet = (b?: Binding) => !!b?.code;
         <AppIcon class="icon" name="settings" />
         <button class="name link" @click="emit('openOptions')">{{ t("Options") }}</button>
         <span class="key"></span>
-        <span class="text">{{ t("Shortcuts, build profiles, item and map rules, prices, backup of your settings.") }}</span>
+        <span class="text">{{ t("Shortcuts, build profiles, item rules, prices, backup of your settings.") }}</span>
       </li>
     </ul>
     <p class="detailed"><button class="link" @click="emit('openHelp')">{{ t("Detailed help: how to use each feature") }} →</button></p>

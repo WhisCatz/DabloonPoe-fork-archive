@@ -35,11 +35,6 @@ describe("weapon DPS", () => {
     expect(dps.physicalAtQ20).toBeCloseTo((dps.physical * 120) / 110);
   });
 
-  it("reads a French copy", () => {
-    const fr = "Classe d'objet : Arbalètes\nRareté : Rare\nNoyau\nArbalète\n--------\nDégâts physiques : 28-113\nDégâts élémentaires : 9-9 (augmented), 2-38 (augmented)\nAttaques par seconde : 1,55\n--------\nNiveau de l'objet : 77";
-    expect(weaponDps(parseItem(fr)!)!.total).toBeCloseTo(154.225);
-  });
-
   it("is absent for armour", () => {
     expect(weaponDps(parseItem(gloves)!)).toBeUndefined();
   });

@@ -7,41 +7,34 @@ import { WindowDrag } from "../window-drag";
 import { rememberItem } from "../item/item-work";
 import { computed, nextTick, onMounted, onUnmounted, onUpdated, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { getCurrentWindow, PhysicalPosition } from "@tauri-apps/api/window";
 import { listen as tauriListen, type UnlistenFn } from "@tauri-apps/api/event";
 import ItemView from "../components/ItemView.vue";
 import { scoreSkipped } from "../item/item-rules";
-import CraftingView from "../components/CraftingView.vue";
 import AdvancedTrading from "../components/AdvancedTrading.vue";
 import type { ItemStart } from "../item/advanced-trade";
 import TradePanel from "../components/TradePanel.vue";
 import ScreenReadView from "../components/ScreenReadView.vue";
-import MapCheckView from "../components/MapCheckView.vue";
-import { isMapItem } from "../item/map-check";
 import { profileRules, saveProfileRules } from "../profiles";
-import type { MapCheck } from "../settings";
-import { readCurrency } from "../wealth/reader";
-import { shortPrice, stashLabels, type Stash } from "../wealth/stash-labels";
 import { inList, matchNames, noteAnchor, unpricedRewards, type ScreenLine } from "../item/screen-read";
 import { inTooltip, wellNotes } from "../item/screen-base";
 import { hasModPool, readTiers, screenItem } from "../item/screen-families";
 import { screenMessage } from "../screen-message";
 import MarketView from "../components/MarketView.vue";
-import { exchangeUrl, marketName } from "../item/market";
+import { marketName } from "../item/market";
 import type { ParsedItem } from "../item/parser";
 import { canPriceCheck } from "../item/gem-trade";
 import { readItem } from "../mod-data";
-import { applyLanguage, t } from "../i18n";
+import { t } from "../i18n";
 import { debugState, watchDebugState } from "../debug";
 import type { ItemCopyEvent } from "../events";
-import { applyStrikeRemoved, applyTextColors, changesBetween, getSettings, saveSettings, type Settings } from "../settings";
+import { applyTextColors, getSettings, saveSettings, type Settings } from "../settings";
 import { priceLabel, prices, refreshPrices } from "../prices";
 import { followLeague, LEAGUE_UNKNOWN } from "../league";
 import { modData } from "../mod-data";
 import { UNKNOWN_BASE, tradeSearch, tradeUrl } from "../item/trade";
 import { debugLog } from "../debug";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { DONATE_URL } from "../links";
 import { frameOwner } from "../frame-owner";
 
 type ResizeDirection = Parameters<ReturnType<typeof getCurrentWindow>["startResizeDragging"]>[0];
@@ -49,8 +42,6 @@ type ResizeDirection = Parameters<ReturnType<typeof getCurrentWindow>["startResi
 /** Default width of one column, in CSS pixels, at scale 1. */
 const COLUMN_WIDTH = 520;
 const BASE_FONT_SIZE = 15;
-/** Extra width of the currency side bar (two 2.6em columns, 0.25em apart, + 0.5em gap), at scale 1. */
-const CURRENCY_BAR_WIDTH = 6 * BASE_FONT_SIZE;
 const RESIZE_EDGES: ResizeDirection[] = [
   "North", "South", "East", "West", "NorthEast", "NorthWest", "SouthEast", "SouthWest",
 ];
@@ -91,11 +82,9 @@ watch(item, () => {
 const error = ref<string | null>(null);
 const panel = ref<HTMLElement | null>(null);
 const settings = ref<Settings | null>(null);
-watch(() => settings.value?.language, applyLanguage, { immediate: true });
 watch(() => settings.value?.textColors, applyTextColors, { immediate: true, deep: true });
 // The panes let the game show through as much as the user chose (theme.css: --lead, --pane…).
 watch(() => settings.value?.overlay.opacity ?? 0.95, (opacity) => document.documentElement.style.setProperty("--glass", `${Math.round(opacity * 100)}%`), { immediate: true });
-watch(() => settings.value?.overlay.strikeRemoved, applyStrikeRemoved, { immediate: true });
 const columns = ref(1);
 const pinned = ref(false);
 /** Equipment, jewels and flasks: the items the trade search knows how to describe. */
@@ -110,20 +99,14 @@ const detached = ref(false);
 /** Size of text and columns; saved when the user resizes the overlay (pinned or not). */
 const zoom = ref(1);
 const dragging = ref(false);
-const currencyBar = ref(false);
 /** The price check is shown instead of the mods (Alt + F, or the magnifier). */
 const tradeMode = ref(false);
-/** Advanced Crafting shown, with an item or without one (its shortcut, the hammer, or the price check's button). */
-const craftView = ref(false);
 /** Advanced Trading shown, with an item or without one (its shortcut, or the price check's button). */
 const tradingView = ref(false);
 /** The price check's search, when Advanced Trading was opened from it. */
 const tradingStart = ref<ItemStart | null>(null);
-/** One of the two, over everything else: wider, when the screen has the room for it. */
-const advancedView = computed(() => craftView.value || tradingView.value);
-/** A waystone or tablet: the map check shown (its tab), rather than crafting or price. */
-const mapView = ref(false);
-const isMap = computed(() => !!item.value && isMapItem(item.value) && settings.value?.mapCheck?.enabled !== false);
+/** Advanced Trading over everything else: wider, when the screen has the room for it. */
+const advancedView = computed(() => tradingView.value);
 /** A screen read shown (the screen read shortcut), over the item. */
 let ocrRevision = 0;
 const screenRead = ref<{ lines: ScreenLine[]; error: string | null } | null>(null);
@@ -145,12 +128,9 @@ watch(league, (name) => {
   error.value = null;
   onLayout();
 });
-/** Donors don't see the "Support LazyPoe2" line at the bottom. */
-const supporter = ref(true);
-const refreshSupporter = async () => (supporter.value = await invoke<boolean>("supporter_status"));
 
-/** Unscaled width of the content: columns, plus the currency bar when open. */
-const contentWidth = () => COLUMN_WIDTH * columns.value + (currencyBar.value && !tradeMode.value && !advancedView.value ? CURRENCY_BAR_WIDTH : 0);
+/** Unscaled width of the content. */
+const contentWidth = () => COLUMN_WIDTH * columns.value;
 
 const savedScale = () => settings.value?.overlay.scale ?? 1;
 
@@ -331,16 +311,6 @@ async function openOptions(search?: string) {
   await invoke("open_options", { search: search ?? null });
 }
 
-async function toggleCurrencyBar() {
-  currencyBar.value = !currencyBar.value;
-  settings.value = await saveSettings({ overlay: { currencyBar: currencyBar.value } });
-  if (detached.value) {
-    // Keep the text size: widen or narrow the window by the bar's width.
-    markAutoResize();
-    await getCurrentWindow().setSize(new LogicalSize(contentWidth() * zoom.value, window.innerHeight));
-  }
-}
-
 /** Height of the content alone, even when the window is taller (pinned: the panel fills it). */
 function naturalHeight(): number {
   const el = panel.value;
@@ -425,7 +395,6 @@ async function onMagnifier() {
     tradeMode.value = true;
     return leaveAdvanced();
   }
-  if (tradeMode.value && market.value) return openExchange();
   if (tradeMode.value && tradePanel.value) return tradePanel.value.search();
   await toggleTrade();
 }
@@ -446,15 +415,11 @@ onMounted(async () => {
   window.addEventListener("tooltip-space", onTooltipSpace);
   settings.value = await getSettings();
   leagues.check();
-  currencyBar.value = settings.value.overlay.currencyBar !== false;
-  await refreshSupporter();
   refreshPrices(settings.value.prices);
   unlisteners.push(
     await listen<Settings>("settings-changed", ({ payload }) => {
       settings.value = payload;
       leagues.check();
-      currencyBar.value = payload.overlay.currencyBar !== false;
-      refreshSupporter();
       refreshPrices(payload.prices);
     }),
   );
@@ -469,12 +434,6 @@ onMounted(async () => {
   );
   unlisteners.push(await listen("ocr-cancelled", () => { ocrRevision++; screenRead.value = null; }));
   unlisteners.push(
-    // The image of a screen read, before its text: is the game's Currency tab on it?
-    await listen<{ session: number; window: string; stash: Stash }>("screen-stash", ({ payload }) => {
-      if (forMe(payload.window)) stashRead = { session: payload.session, shown: showStashLabels(payload.stash, payload.session) };
-    }),
-  );
-  unlisteners.push(
     await listen<{ lines: ScreenLine[]; error: string | null; window: string; auto: boolean; session: number }>("screen-read", async ({ payload }) => {
       if (!forMe(payload.window)) return;
       const revision = ocrRevision;
@@ -483,8 +442,6 @@ onMounted(async () => {
         if (!(await showPriceLabels(payload.lines, true, payload.session)) && !(await showTierLabels(payload.lines, payload.session))) invoke("hide_labels").catch(() => {});
         return;
       }
-      // The game's Currency tab: its prices are already there, or about to be.
-      if (stashRead?.session === payload.session && (await stashRead.shown)) return;
       if (revision !== ocrRevision) return;
       // Priced items on screen (the Runeshape tome's runes…): their prices beside each line,
       // over the game, instead of this panel.
@@ -494,7 +451,7 @@ onMounted(async () => {
       if (revision !== ocrRevision) return;
       screenRead.value = { lines: payload.lines, error: payload.error };
       tradeMode.value = false;
-      craftView.value = tradingView.value = false;
+      tradingView.value = false;
       error.value = null;
       show(false, payload.session);
     }),
@@ -510,35 +467,26 @@ onMounted(async () => {
         itemText.value = payload.text;
         error.value = item.value ? null : t("This text is not a Path of Exile 2 item.");
         tradeMode.value = payload.trade === "panel" && !!item.value && (tradeable.value || !!market.value);
-        // A waystone or tablet copied with the mod check: the map check first.
-        mapView.value = isMap.value && payload.trade !== "panel" && payload.trade !== "site" && payload.trade !== "craft" && payload.trade !== "advanced";
         compareNow.value = payload.trade === "compare";
-        craftView.value = payload.trade === "craft";
         tradingStart.value = null;
         tradingView.value = payload.trade === "advanced";
         if (advancedView.value) error.value = null;
         if (payload.trade === "site" && item.value && tradeable.value) searchTrade();
-        if (payload.trade === "site" && market.value) openExchange();
       } else if (item.value && shown.value) {
-        // A failed copy while an item is shown (the cursor left the item): keep it, and open
-        // Advanced Crafting on it if that is the shortcut pressed.
-        if (payload.trade === "craft" && !craftView.value) await toggleCraft();
         if (payload.trade === "advanced" && !tradingView.value) await openTrading(null);
         return;
       } else if (advancedView.value && shown.value && !payload.trade) {
-        // Another shortcut over nothing, Advanced Trading or Crafting open without an item: kept too.
         return;
-      } else if (payload.trade === "advanced" || payload.trade === "craft") {
-        // No item under the cursor: an empty search or the saved crafts, not an error.
+      } else if (payload.trade === "advanced") {
+        // No item under the cursor: an empty search, not an error.
         item.value = null;
         tradeMode.value = false;
         error.value = null;
         tradingStart.value = null;
-        tradingView.value = payload.trade === "advanced";
-        craftView.value = payload.trade === "craft";
+        tradingView.value = true;
       } else {
         item.value = null;
-        craftView.value = tradingView.value = false;
+        tradingView.value = false;
         error.value = payload.error;
       }
       show();
@@ -562,35 +510,6 @@ onUnmounted(() => {
   window.removeEventListener("resize", onResize);
   window.removeEventListener("tooltip-space", onTooltipSpace);
 });
-/** The last screen read whose image was looked at for the Currency tab. */
-let stashRead: { session: number; shown: Promise<boolean> } | undefined;
-/**
- * The Currency tab, from the image of the same screen read: a price in each stack's cell, the total
- * above. False when that tab isn't on screen, or without prices: the read goes on as for anything else.
- */
-async function showStashLabels(stash: Stash, session: number): Promise<boolean> {
-  const units = settings.value?.prices?.enabled ? settings.value.prices.units : [];
-  try {
-    const data = new Uint8Array(await invoke<ArrayBuffer>("screen_read_stash", { session }));
-    const quote = prices.snapshot;
-    if (!quote || !units.length) return false;
-    const rows = readCurrency({ width: stash.width, height: stash.height, data, game: stash.game });
-    const { labels, total, unreadable, unpriced } = stashLabels(rows, stash, quote, units, !!settings.value?.screenReadBest);
-    if (!labels.length) return false;
-    const left = [unreadable && t("{n} unreadable", { n: unreadable }), unpriced && t("{n} without a price", { n: unpriced })].filter(Boolean).join(", ");
-    const { size } = rows[0]!;
-    const x = Math.min(...rows.map((r) => r.x)) + stash.x, y = Math.min(...rows.map((r) => r.y)) + stash.y;
-    const height = Math.round(size / 4);
-    const above = (text: string, line: number, muted: boolean) => labels.push({ x, y: Math.round(y - line * size * 0.36), height, text, muted });
-    above([t("Total: {price}", { price: shortPrice(total, units, quote.units) || "?" }), left].filter(Boolean).join(" · "), 1, false);
-    above(t("Experimental OCR: a line may be missed or misread"), 2, true);
-    // A rejected label session must never fall back to reopening the OCR panel.
-    await invoke("show_labels", { session, labels, names: [] }).catch(() => {});
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Price labels beside the priced items a screen read found, over the game (labels window).
@@ -700,40 +619,16 @@ async function closeScreenRead() {
   onLayout();
 }
 
-/** The tabs of a waystone or tablet: map check, crafting (the mods view) or price. */
-async function showTab(tab: "map" | "craft" | "price") {
-  mapView.value = tab === "map";
-  await leaveAdvanced();
-  tradeMode.value = tab === "price";
-  await nextTick();
-  onLayout();
-}
-
-/** A mark or the profile changed in the map check. */
-async function saveMapCheck(check: MapCheck) {
-  if (!settings.value) return;
-  const mapCheck = changesBetween(settings.value.mapCheck, check);
-  settings.value = { ...settings.value, mapCheck: check };
-  await saveSettings({ mapCheck });
-}
-
-/** Hammer, or the price check's button: Advanced Crafting instead of what is shown, and back. */
-async function toggleCraft() {
-  craftView.value = !craftView.value;
-  tradingView.value = false;
-  await refit();
-}
 /** Advanced Trading, from the price check's search as it is, or from the item. */
 async function openTrading(start: ItemStart | null) {
   tradingStart.value = start;
   tradingView.value = true;
-  craftView.value = false;
   await refit();
 }
-/** Back from either: what was shown before, or nothing when there was no item. */
+/** Back from Advanced Trading: what was shown before, or nothing when there was no item. */
 async function leaveAdvanced() {
   if (!advancedView.value) return;
-  craftView.value = tradingView.value = false;
+  tradingView.value = false;
   if (!item.value) return hide();
   await refit();
 }
@@ -747,18 +642,11 @@ async function refit() {
 /** Magnifier: the price check instead of the mods, and back. */
 async function toggleTrade() {
   tradeMode.value = !tradeMode.value;
-  mapView.value = false;
   await nextTick();
   onLayout();
 }
 
 /** Opens the item's search on the official trade site with the usual ticks (Alt + T). */
-async function openExchange() {
-  if (!market.value || !(await leagueKnown()) || !market.value) return;
-  const url = exchangeUrl(market.value, modData, league.value, settings.value?.trade?.saleType);
-  if (url) await openUrl(url);
-}
-
 async function searchTrade() {
   if (!item.value || !(await leagueKnown()) || !item.value) return;
   const search = tradeSearch(item.value, modData, settings.value?.trade);
@@ -786,16 +674,7 @@ async function searchTrade() {
     <span v-if="debugState.recording" class="recording" :title="t('Recording a problem')"></span>
     <div ref="actions" class="actions">
       <button
-        v-if="item && !tradeMode && !advancedView"
-        class="icon currency-toggle"
-        :class="{ active: currencyBar }"
-        :title="t(currencyBar ? 'Hide currencies' : 'Currencies: see what each one can add')"
-        @click="toggleCurrencyBar"
-      >
-        <AppIcon name="coins" style="width:18px;height:18px" />
-      </button>
-      <button
-        v-if="item && (tradeable || market)"
+        v-if="item && tradeable"
         class="icon trade"
         :class="{ active: tradeMode && !advancedView }"
         :title="t(tradeMode && !advancedView ? 'Search on the trade site (opens your browser)' : 'Price check: tick what to search on the trade site')"
@@ -803,17 +682,6 @@ async function searchTrade() {
         @click="onMagnifier"
       >
         <AppIcon name="search" style="width:18px;height:18px" />
-      </button>
-      <button
-        v-if="item && !screenRead"
-        class="icon craft-toggle"
-        :class="{ active: craftView }"
-        :title="t(craftView ? 'Close Advanced Crafting' : 'Advanced Crafting: every crafting method, simulated on this item')"
-        :aria-label="t(craftView ? 'Close Advanced Crafting' : 'Advanced Crafting')"
-        :aria-pressed="craftView"
-        @click="toggleCraft"
-      >
-        <AppIcon name="hammer" style="width:18px;height:18px" />
       </button>
       <button class="icon help" :title="t('Help')" :aria-label="t('Help')" @click="openHelp">
         <AppIcon name="circle-question-mark" style="width:18px;height:18px" />
@@ -835,11 +703,6 @@ async function searchTrade() {
       </button>
     </div>
     <p v-if="error" class="error">{{ error }}</p>
-    <nav v-if="isMap && !screenRead" class="tabs">
-      <button :class="{ active: mapView && !advancedView }" @click="showTab('map')">{{ t("Map check") }}</button>
-      <button :class="{ active: !mapView && !tradeMode && !advancedView }" @click="showTab('craft')">{{ t("Crafting") }}</button>
-      <button v-if="tradeable" :class="{ active: !mapView && tradeMode && !advancedView }" @click="showTab('price')">{{ t("Price") }}</button>
-    </nav>
     <ScreenReadView
       v-if="screenRead"
       :lines="screenRead.lines"
@@ -861,30 +724,12 @@ async function searchTrade() {
       @back="leaveAdvanced"
       @layout="onLayout"
     />
-    <CraftingView
-      v-else-if="craftView"
-      :item="item"
-      :units="settings?.prices?.enabled ? settings.prices.units : []"
-      :show-chances="settings?.showChances"
-      @back="leaveAdvanced"
-      @layout="onLayout"
-    />
-    <MapCheckView
-      v-else-if="item && isMap && mapView && settings"
-      :item="item"
-      :check="settings.mapCheck"
-      @change="saveMapCheck"
-      @layout="onLayout"
-    />
     <MarketView
       v-else-if="item && market"
       :item="item"
       :name="market"
       :units="settings?.prices?.units"
       :league="league"
-      :sellers="tradeMode"
-      :options="settings?.trade"
-      @advanced="openTrading(null)"
       @layout="onLayout"
     />
     <TradePanel
@@ -899,16 +744,11 @@ async function searchTrade() {
       @frame="(c) => frame.set(TRADE_FRAME, c)"
       :score-levels="settings?.itemCheck?.tradeVerdicts !== false ? settings?.itemCheck?.levels : undefined"
       @back="toggleTrade"
-      @craft="toggleCraft"
       @advanced="openTrading"
       @layout="onLayout"
     />
-    <ItemView v-else-if="item" :item="item" :columns="columns" :currency-bar="currencyBar"
-      :default-currencies="settings?.defaultCurrencies"
-      :multi-currency="settings?.currencyMulti"
-      :price-units="settings?.prices?.enabled ? settings.prices.units : []"
+    <ItemView v-else-if="item" :item="item" :columns="columns"
       :hidden="settings?.overlay.hiddenSections"
-      :show-chances="settings?.showChances"
       :rules="profileRules(settings)"
       :score-levels="settings?.itemCheck?.showScore && !scoreSkipped(item, settings.itemCheck.scoreSkip) ? settings?.itemCheck?.levels : undefined"
       :my-gear="settings?.myGear"
@@ -923,12 +763,6 @@ async function searchTrade() {
       @open-option="openOptions"
       @layout="onLayout"
     />
-    <!-- Kept at the bottom while the overlay scrolls; hidden for donors. -->
-    <footer v-if="!supporter" class="donate">
-      <button :title="t('LazyPoe2 is free. If it helps you, a small donation of any amount keeps it going.')" @click="openUrl(DONATE_URL)">
-        <span class="heart">♥</span> {{ t("Support LazyPoe2") }}
-      </button>
-    </footer>
   </div>
   <!-- Resize edges, pinned or not; the corner grip only when pinned. -->
   <div

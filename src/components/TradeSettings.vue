@@ -7,7 +7,6 @@ import { DEFAULT_TRADE_OPTIONS, SALE_TYPES, type AlwaysTick } from "../item/trad
 import type { SaleType } from "../settings";
 import { t } from "../i18n";
 import TradeAccountSettings from "./TradeAccountSettings.vue";
-import TravelSettings from "./TravelSettings.vue";
 
 const settings = ref<Settings | null>(null);
 /** The "close to it" share, kept while "exact" is picked so switching back restores it. */
@@ -194,7 +193,6 @@ onUnmounted(() => unlisten?.());
     <p class="help">{{ t("When the item has no modifier of these tiers. For example with 2 best tiers, an item with T4, T3 and T9 modifiers gets its T3 and T4 ones ticked.") }}</p>
 
     <TradeAccountSettings />
-    <TravelSettings />
   </section>
 </template>
 

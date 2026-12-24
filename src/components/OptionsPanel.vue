@@ -10,19 +10,16 @@ import { t } from "../i18n";
 import ShortcutSettings from "./ShortcutSettings.vue";
 import WindowSettings from "./WindowSettings.vue";
 import OverlaySettings from "./OverlaySettings.vue";
-import CurrencySettings from "./CurrencySettings.vue";
 import PriceSettings from "./PriceSettings.vue";
 import TradeSettings from "./TradeSettings.vue";
-import MapCheckSettings from "./MapCheckSettings.vue";
 import ProfileSettings from "./ProfileSettings.vue";
 import ItemCheckSettings from "./ItemCheckSettings.vue";
 import ExperimentalSettings from "./ExperimentalSettings.vue";
 import AboutSettings from "./AboutSettings.vue";
 import BackupSettings from "./BackupSettings.vue";
 import LeagueSetting from "./LeagueSetting.vue";
-import ChatCommandSettings from "./ChatCommandSettings.vue";
 
-const props = defineProps<{ startUnlock?: boolean; startSearch?: { text: string } | null }>();
+const props = defineProps<{ startSearch?: { text: string } | null }>();
 
 interface Section {
   id: string;
@@ -32,15 +29,12 @@ interface Section {
 
 const SECTIONS: Section[] = [
   { id: "shortcuts", title: "Shortcuts", component: ShortcutSettings },
-  { id: "chat", title: "Chat commands", component: ChatCommandSettings },
-  { id: "window", title: "Language and window", component: WindowSettings },
+  { id: "window", title: "Window and theme", component: WindowSettings },
   { id: "overlay", title: "Overlay", component: OverlaySettings },
-  { id: "currencies", title: "Currency bar", component: CurrencySettings },
   { id: "prices", title: "Prices", component: PriceSettings },
   { id: "trade", title: "Price check", component: TradeSettings },
   { id: "profiles", title: "Build profiles", component: ProfileSettings },
   { id: "items", title: "Item check", component: ItemCheckSettings },
-  { id: "maps", title: "Map check", component: MapCheckSettings },
   { id: "experimental", title: "Experimental", component: ExperimentalSettings },
   { id: "backup", title: "Backup", component: BackupSettings },
   { id: "about", title: "About", component: AboutSettings },
@@ -60,7 +54,7 @@ watch(() => (settings.value ? (settings.value.optionsHidden ?? []).join() : unde
 const searchingHidden = ref(false);
 /** Ticked in "Customize sections". */
 const chosen = (id: string) => !settings.value?.optionsHidden?.includes(id);
-const visible = (id: string) => chosen(id) || searchingHidden.value || (id === "about" && !!props.startUnlock);
+const visible = (id: string) => chosen(id) || searchingHidden.value;
 async function setVisible(id: string, shown: boolean) {
   query.value = "";
   closeMenu();
@@ -77,8 +71,6 @@ const ordered = computed(() => {
 });
 
 function isCollapsed(id: string): boolean {
-  // Opened to enter a donor code: About stays open.
-  if (id === "about" && props.startUnlock) return false;
   return settings.value?.optionsCollapsed?.includes(id) ?? false;
 }
 
@@ -225,7 +217,7 @@ onMounted(async () => {
   settings.value = await getSettings();
   // The collapsed, hidden and moved sections are known from here on.
   await nextTick();
-  if (!props.startSearch && !props.startUnlock) place?.restore();
+  if (!props.startSearch) place?.restore();
   unlisten = await listen<Settings>("settings-changed", ({ payload }) => (settings.value = payload));
   window.addEventListener("click", closeMenu);
   window.addEventListener("blur", closeMenu);
@@ -328,7 +320,7 @@ watch(
       </span>
     </header>
     <div v-show="open(s.id)" :ref="(el) => (bodies[s.id] = el as HTMLElement | null)" class="option-body">
-      <component :is="s.component" v-bind="s.id === 'about' ? { startUnlock: props.startUnlock } : {}" />
+      <component :is="s.component" />
     </div>
   </div>
 

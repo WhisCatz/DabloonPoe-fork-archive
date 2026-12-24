@@ -8,14 +8,12 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import LanguagePicker from "./LanguagePicker.vue";
 import icon from "../assets/app-icon.png";
 import { t } from "../i18n";
-import { invoke } from "@tauri-apps/api/core";
 
 // backOpen: a view without its own title bar button (Wealth, Notepad) is open; the back arrow closes it.
-const props = defineProps<{ optionsOpen?: boolean; helpOpen?: boolean; backOpen?: boolean; playedPending?: boolean }>();
-const emit = defineEmits<{ toggleOptions: []; toggleHelp: []; back: []; closing: []; abandonPlayed: []; pinned: [on: boolean] }>();
+defineProps<{ optionsOpen?: boolean; helpOpen?: boolean; backOpen?: boolean }>();
+const emit = defineEmits<{ toggleOptions: []; toggleHelp: []; back: []; closing: []; pinned: [on: boolean] }>();
 
 const edition = __EDITION__;
 const version = ref("");
@@ -37,7 +35,7 @@ async function togglePin() {
   pinned.value = !pinned.value;
   await win().setAlwaysOnTop(pinned.value);
 }
-const minimize = () => { emit("abandonPlayed"); return win().minimize(); };
+const minimize = () => win().minimize();
 const toggleMaximize = () => win().toggleMaximize();
 // Closing hides the window to the tray (handled in tray.rs): it comes back unpinned.
 async function unpin() {
@@ -53,11 +51,6 @@ onMounted(async () => {
   unlistenGame = await listen("outside-focused", () => {
     // Ignore a queued notification once this webview has already regained focus.
     if (document.hasFocus()) return;
-    // /played temporarily gives the game focus; preserve Wealth and its result.
-    if (props.playedPending) {
-      invoke("send_played", { windowAction: "hide" }).catch(() => {});
-      return;
-    }
     onOutsideFocus(pinned.value, close);
   });
 });
@@ -67,14 +60,14 @@ onUnmounted(() => unlistenGame?.());
 <template>
   <header class="titlebar" data-tauri-drag-region>
     <img :src="icon" alt="" class="icon" data-tauri-drag-region />
-    <div class="title" data-tauri-drag-region>LazyPoe2<template v-if="release"> - <button
+    <div class="title" data-tauri-drag-region>DabloonPoe<template v-if="release"> - <button
       type="button"
       class="release"
       :class="{ edition }"
       :title="t('What\'s new')"
       :aria-label="t('What\'s new')"
       @click="showWhatsNew"
-    >{{ release }}</button></template><LanguagePicker compact /></div>
+    >{{ release }}</button></template></div>
     <div class="buttons">
       <button
         v-if="backOpen"

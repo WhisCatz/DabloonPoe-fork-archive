@@ -124,10 +124,6 @@ onUnmounted(() => unlisten?.());
       </label>
       <button class="reset" @click="resetColors">{{ t("Default colours") }}</button>
     </div>
-    <label class="check strike">
-      <input type="checkbox" :checked="settings.overlay.strikeRemoved !== false" @change="update({ strikeRemoved: ($event.target as HTMLInputElement).checked })" />
-      {{ t("Strike through the modifiers a currency would remove") }}
-    </label>
     <p class="help">{{ t("In the overlay and the main window.") }}</p>
 
     <p class="name sections-title">{{ t("Shown in the overlay") }}</p>

@@ -7,16 +7,15 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { getVersion } from "@tauri-apps/api/app";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getSettings, saveSettings } from "../settings";
-import { DISCORD_URL } from "../links";
 import { RELEASES_URL, recentNotes, unseenNotes, type ReleaseNotes, type Text } from "../whats-new";
-import { language, t } from "../i18n";
+import { t } from "../i18n";
 
 const notes = ref<ReleaseNotes[]>([]);
 /** Versions new since the last time the app ran. */
 const unseen = ref<Set<string>>(new Set());
 let version = "";
 
-const say = (text: Text) => (language.value === "fr" ? text.fr : language.value === "es" ? (text.es ?? text.en) : text.en);
+const say = (text: Text) => text.en;
 
 /** Remembers this version as seen. */
 async function markSeen() {
@@ -79,7 +78,6 @@ onMounted(async () => {
           <ul>
             <li v-for="(item, j) in s.items" :key="j">{{ say(item) }}</li>
           </ul>
-          <button v-if="s.discord" class="discord" @click="openUrl(DISCORD_URL)">{{ t("Discord server") }} <AppIcon name="external-link" /></button>
         </section>
       </article>
       <div class="buttons">

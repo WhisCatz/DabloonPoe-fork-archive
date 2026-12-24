@@ -7,9 +7,7 @@ import buildRs from "../src-tauri/build.rs?raw";
 import libRs from "../src-tauri/src/lib.rs?raw";
 import mainCap from "../src-tauri/capabilities/main.json";
 import overlayCap from "../src-tauri/capabilities/overlay.json";
-import notesCap from "../src-tauri/capabilities/notes.json";
 import labelsCap from "../src-tauri/capabilities/labels.json";
-import appVue from "./App.vue?raw";
 
 const FILES = import.meta.glob<string>(["./**/*.vue", "./**/*.ts", "!./**/*.test.ts"], { query: "?raw", import: "default", eager: true });
 
@@ -102,18 +100,8 @@ describe("window permissions", () => {
     ["main", ["./views/MainView.vue", settingsTheme], mainCap],
     ["overlay", ["./views/OverlayView.vue", settingsTheme], overlayCap],
     ["labels", ["./views/LabelsView.vue", settingsTheme], labelsCap],
-    ["notes", ["./views/NoteView.vue", "./theme-sync.ts#followStoredTheme"], notesCap],
   ])("%s: exactly what its code calls", (_, view, cap) => {
     expect(allowed(cap)).toEqual(needed([...every, ...view]));
-  });
-
-  // App.vue runs in every window, notes included: it must not call Tauri itself, and only the
-  // windows allowed to read the settings may follow them (a note got "event.listen not allowed").
-  it("the shared root sends screen notes to the theme sync that needs no permission", () => {
-    expect(appVue).not.toMatch(/@tauri-apps|\binvoke\(|\blisten\(/);
-    expect(appVue).toMatch(/if \(view === "note"\) \{ releaseTheme = followStoredTheme\(\); return; \}\s*releaseTheme = await followSettingsTheme\(/);
-    expect(needed(["./theme-sync.ts#followStoredTheme"])).toEqual([]);
-    expect(needed([settingsTheme])).toEqual(["allow-get-settings", "core:event:allow-listen", "core:event:allow-unlisten"]);
   });
 
   it("every command is declared, so that it can be refused", () => {
@@ -122,11 +110,6 @@ describe("window permissions", () => {
 
   it("only the main window has the sensitive ones", () => {
     const sensitive = /export|import|travel-(?:turn|sign)|unlock|updater|process|autostart/;
-    expect([...allowed(overlayCap), ...allowed(labelsCap), ...allowed(notesCap)].filter((p) => sensitive.test(p))).toEqual([]);
-  });
-
-  it("screen notes never read the settings nor app events", () => {
-    expect(allowed(notesCap).filter((p) => /settings|core:event/.test(p))).toEqual([]);
-    expect(notesCap.windows).toEqual(["note-*"]);
+    expect([...allowed(overlayCap), ...allowed(labelsCap)].filter((p) => sensitive.test(p))).toEqual([]);
   });
 });

@@ -59,8 +59,6 @@ const props = defineProps<{
   scoreLevels?: { min: number | null; max?: number | null; label: string; color?: string; listing?: string }[];
 }>();
 const emit = defineEmits<{ back: [];
-  /** Advanced Crafting, on the same item. */
-  craft: [];
   /** Advanced Trading, from this search as it is ticked now. */
   advanced: [start: ItemStart]; layout: []; frame: [colours: { grade?: string; score?: string } | null] }>();
 
@@ -316,10 +314,6 @@ watch([found, () => props.league], () => {
     </p>
 
     <div class="tools">
-    <p class="pane craft-row">
-      <button type="button" class="craft-open" @click="emit('craft')"><AppIcon name="hammer" /> {{ t("Advanced Crafting") }}</button>
-      <span>{{ t("Every crafting method, simulated on this item.") }}</span>
-    </p>
     <p class="pane craft-row">
       <button type="button" class="craft-open trading-open" @click="emit('advanced', startFromPriceCheck(item, found, picks, currentQuery()))"><AppIcon name="search" /> {{ t("Advanced Trading") }}</button>
       <span>{{ t("Every filter of the trade site, from this search.") }}</span>

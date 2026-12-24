@@ -11,14 +11,10 @@
     "core:event:allow-unlisten",
     "core:window:allow-outer-position",
     "core:window:allow-set-position",
-    "core:window:allow-set-size",
     "core:window:allow-start-resize-dragging",
     {
       "identifier": "opener:allow-open-url",
       "allow": [
-        {
-          "url": "https://paypal.me/*"
-        },
         {
           "url": "https://www.pathofexile.com/*"
         },
@@ -31,7 +27,6 @@
     "allow-log-message",
     "allow-get-settings",
     "allow-save-settings",
-    "allow-supporter-status",
     "allow-debug-status",
     "allow-debug-line",
     "allow-saved-list",
@@ -41,9 +36,6 @@
     "allow-saved-delete",
     "allow-price-leagues",
     "allow-price-overview",
-    "allow-trade-exchange",
-    "allow-trade-travel",
-    "allow-travel-status",
     "allow-hide-overlay",
     "allow-trade-search",
     "allow-trade-fetch",
@@ -56,7 +48,6 @@
     "allow-remember-overlay-position",
     "allow-open-options",
     "allow-open-help",
-    "allow-screen-read-stash",
     "allow-show-labels",
     "allow-hide-labels"
   ]

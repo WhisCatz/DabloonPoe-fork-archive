@@ -4,7 +4,7 @@
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { changesBetween, getSettings, saveSettings, type MapCheck, type MapProfile, type Settings } from "../settings";
-import { activeProfile, withProfile } from "../item/map-check";
+import { activeProfile, withProfile } from "../profiles";
 import { NO_RULES } from "../item/item-rules";
 import { t } from "../i18n";
 
@@ -15,10 +15,7 @@ let disarm: number | undefined;
 
 const check = computed(() => settings.value!.mapCheck);
 const profile = computed(() => activeProfile(check.value));
-const summary = (p: MapProfile) => {
-  const marks = (p.brick?.length ?? 0) + p.danger.length + p.wanted.length;
-  return t("{marks} map marks · {rules} item rules", { marks, rules: p.items?.rules.length ?? 0 });
-};
+const summary = (p: MapProfile) => t("{rules} item rules", { rules: p.items?.rules.length ?? 0 });
 
 async function save(next: MapCheck) {
   if (!settings.value) return;

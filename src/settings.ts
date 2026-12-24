@@ -3,7 +3,6 @@
 import type { Theme } from "./theme";
 import { invoke } from "@tauri-apps/api/core";
 import { LIT_PANE, readable } from "./readable-color";
-import type { CurrencyId } from "./item/currency";
 import type { ItemRules } from "./item/item-rules";
 import type { AlwaysTick, RarityFilter, StartTicks, TotalsMode, UniqueTicks } from "./item/trade";
 
@@ -63,15 +62,9 @@ export function applyTextColors(colors: Settings["textColors"] | undefined) {
   }
 }
 
-/** Modifiers a currency would remove: struck through (default) or only coloured. */
-export function applyStrikeRemoved(strike: boolean | undefined) {
-  document.documentElement.style.setProperty("--removed-line", strike === false ? "none" : "line-through");
-}
-
-/** One build's marks: modifier texts with "#" for numbers ("monsters deal #% of damage as extra fire"). */
+/** One build profile: holds item check tier rules. */
 export interface MapProfile {
   name: string;
-  /** The map can't be run with this build ("bricked"). Missing in settings saved before it existed. */
   brick?: string[];
   danger: string[];
   wanted: string[];
@@ -106,8 +99,6 @@ export interface Settings {
   themeMigrated: boolean;
   /** The former default look was moved to Stained Glass, once (settings.rs). */
   glassMigrated: boolean;
-  notepad: string[];
-  noteDetails: import("./note-details").NoteDetails[];
   shortcuts: {
     modCheck: Binding;
     modCheckSticky: Binding;
@@ -115,21 +106,16 @@ export interface Settings {
     tradeSearch: Binding;
     /** Copies the hovered item and opens its search straight on the trade site. */
     tradeSite: Binding;
-    /** Chat command /hideout (only while chatCommands is on). */
-    hideout: Binding;
     /** Reads the modifiers on screen (OCR): the Well of Souls' options… */
     screenRead: Binding;
     /** Copies the hovered item and compares it with the saved gear; code "" = not set. */
     compare: Binding;
-    /** Copies the hovered item and opens Advanced Crafting on it; code "" = not set. */
-    advancedCrafting: Binding;
     /** Copies the hovered item, if any, and opens Advanced Trading; code "" = not set. */
     advancedTrading: Binding;
     keepOpen: Binding;
     closeOverlay: Binding;
     /** Opens the LazyPoe2 window from anywhere; code "" = not set. */
     showWindow: Binding;
-    notepad: Binding;
   };
   /** A second key for each shortcut ("Alternate"); code "" = none (the default). */
   altShortcuts: Settings["shortcuts"];
@@ -152,18 +138,12 @@ export interface Settings {
     hiddenSections: ItemSection[];
     /** Too tall for the game window: prefixes and suffixes side by side (true) or one column that scrolls. */
     twoColumns: boolean;
-    /** The currency bar (the coin button at the top): shown until the user hides it. */
-    currencyBar: boolean;
     /** A check while the overlay is pinned opens another overlay (true, default) or replaces the pinned one's item. */
     pinnedStays: boolean;
-    /** The modifiers a currency would remove are struck through (as well as coloured). */
-    strikeRemoved: boolean;
   };
   /** Interface language. */
   language: "auto" | "en" | "fr" | "es";
-  /** Experimental: chance of each possible mod (poe2db weights). */
-  showChances: boolean;
-  /** Map check: waystone and tablet modifiers marked dangerous or wanted, by profile (build). */
+  /** Build profiles (kept under mapCheck for settings compatibility). */
   mapCheck: MapCheck;
   /** Item check: modifiers coloured by the build profile's tier rules. */
   itemCheck: {
@@ -205,33 +185,17 @@ export interface Settings {
   screenReadBestColor: string;
   /** Text colours of the item view ("#rrggbb"). */
   textColors: { currentMods: string; possibleMods: string; canRoll: string; destructive: string; priceBars: string };
-  /** Currencies ticked in the overlay's currency bar when an item is shown (if usable on it). */
-  defaultCurrencies: CurrencyId[];
-  /** Several currencies ticked at once in the bar; off (default): clicking one unticks the others. */
-  currencyMulti: boolean;
   /** Currency prices from poe.ninja: league ("" = current softcore league) and units shown. */
   prices: { enabled: boolean; league: string; units: ("exalted" | "chaos" | "divine")[] };
   /** "Search on the trade site": same base or any item of its kind, lowest value searched (% of the item's), which listings. */
-  /** Travel to a seller's hideout: the version of its warning accepted, 0 = off. Changed by travel_turn_on and travel_turn_off only. */
-  travelAccepted: number;
   trade: { sameBase: boolean; minPercent: number; saleType: SaleType; tickTierMin: number; tickTier: number; bestTiers: number; listings: number; totals: TotalsMode; uniqueTicks: UniqueTicks; alwaysTick: AlwaysTick[]; startTicks: StartTicks; account: string; rarityFilter: RarityFilter };
-  /** Chat commands (F5 = /hideout): one press sends one command, once. Off until the user turns them on. */
-  chatCommands: boolean;
-  /** Wealth's "Send /played" button: a chat command too, with its own switch. */
-  playedCommand: boolean;
   /** Order of the option sections (ids); missing ones go last. */
   optionsOrder: string[];
   /** Option sections the user collapsed. */
   optionsCollapsed: string[];
   optionsHidden?: string[];
-  /** Looks for a new version on GitHub once a day. */
-  checkUpdates: boolean;
   /** Quit LazyPoe2 once Path of Exile 2, seen running this session, has stayed closed for 10 s. */
   quitWithGame: boolean;
-  /** Last update check, in seconds since 1970. */
-  lastUpdateCheck: number;
-  /** Donor name and code (hides the donate button). */
-  supporter: { name: string; code: string } | null;
   /** The version whose "What's new" was seen ("" in settings from before it existed). */
   lastSeenVersion: string;
 }
@@ -251,13 +215,10 @@ export const DEFAULT_SHORTCUTS: Settings["shortcuts"] = {
   tradeSearch: { code: "KeyF", vk: 0x46, modifiers: ["Alt"], label: "Alt + F" },
   tradeSite: { code: "KeyT", vk: 0x54, modifiers: ["Alt"], label: "Alt + T" },
   compare: NO_BINDING,
-  advancedCrafting: NO_BINDING,
   advancedTrading: NO_BINDING,
   keepOpen: { code: "AltLeft", vk: 0x12, modifiers: [], label: "Alt" },
   closeOverlay: { code: "Escape", vk: 0x1b, modifiers: [], label: "Escape" },
   showWindow: NO_BINDING,
-  notepad: NO_BINDING,
-  hideout: { code: "F5", vk: 0x74, modifiers: [], label: "F5" },
 };
 
 export const getSettings = () => invoke<Settings>("get_settings");

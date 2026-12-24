@@ -60,26 +60,18 @@ pub fn build(app: &AppHandle, current: &Settings, profiles_only: bool, personal:
     }
     let mut copy = current.clone();
     // Local to this computer: not worth carrying over.
-    copy.last_update_check = 0;
     copy.last_seen_version = String::new();
     backup.saved = Some(crate::saved::export(app, if personal { None } else { Some(&current.trade.account) })?.into());
     if !personal {
         copy.trade.account = String::new();
-        copy.supporter = None;
     }
     backup.settings = Some(exported_settings(&copy)?);
     Ok(backup)
 }
 
-/// The settings as written to a file. The notepad and its screen notes (titles, lists, styles) are
-/// user text local to this device, left out even when exporting every setting.
+/// The settings as written to a file.
 fn exported_settings(settings: &Settings) -> Result<serde_json::Value, String> {
-    let mut value = serde_json::to_value(settings).map_err(|e| e.to_string())?;
-    let object = value.as_object_mut().ok_or("settings are not an object")?;
-    object.remove("notepad");
-    object.remove("noteDetails");
-    object.remove("travelAccepted");
-    Ok(value)
+    serde_json::to_value(settings).map_err(|e| e.to_string())
 }
 
 /// The settings once a backup is applied over `current`.
@@ -101,17 +93,10 @@ pub fn merged(current: &Settings, backup: &Backup) -> Result<Settings, String> {
     let value = backup.settings.clone().ok_or("This file holds no settings.")?;
     let mut next: Settings = serde_json::from_value(value).map_err(|_| "This file's settings can't be read.".to_string())?;
     next.migrate_keys();
-    next.notepad = current.notepad.clone();
-    next.note_details = current.note_details.clone();
-    next.travel_accepted = current.travel_accepted;
-    next.last_update_check = current.last_update_check;
     next.last_seen_version = current.last_seen_version.clone();
     // Left out of the file: keep this computer's own.
     if next.trade.account.is_empty() {
         next.trade.account = current.trade.account.clone();
-    }
-    if next.supporter.is_none() {
-        next.supporter = current.supporter.clone();
     }
     Ok(next)
 }
@@ -238,26 +223,6 @@ mod tests {
     }
 
     #[test]
-    fn exports_leave_out_note_titles_and_content() {
-        let note = crate::note_overlay::NoteDetails { title: "Secret route".into(), show_title: true, ..Default::default() };
-        let settings = Settings { notepad: vec!["private text".into()], note_details: vec![note], ..Default::default() };
-        let value = exported_settings(&settings).unwrap();
-        let json = value.to_string();
-        assert!(!json.contains("Secret route") && !json.contains("private text"));
-        assert!(value.get("noteDetails").is_none() && value.get("notepad").is_none());
-    }
-
-    #[test]
-    fn importing_settings_never_replaces_local_notepad() {
-        let current = Settings { notepad: vec!["  local ".into()], note_details: vec![Default::default()], ..Default::default() };
-        let foreign = Settings { notepad: vec!["foreign".into()], ..Default::default() };
-        let backup = Backup { kind: "all".into(), settings: Some(serde_json::to_value(foreign).unwrap()), ..Default::default() };
-        let next = merged(&current, &backup).unwrap();
-        assert_eq!(next.notepad, current.notepad);
-        assert_eq!(next.note_details, current.note_details);
-    }
-
-    #[test]
     fn saved_crafts_and_trades_travel_with_a_full_backup_only() {
         let settings = serde_json::to_value(Settings::default()).unwrap();
         let entry = serde_json::json!({ "id": "a", "kind": "craft", "name": "Gloves", "data": {} });
@@ -307,18 +272,7 @@ mod tests {
         assert!(!direct_summary.account);
     }
 
-    /// Neither exported, nor turned on or off by a file.
-    #[test]
-    fn travel_to_hideout_never_goes_through_a_backup() {
-        let on = Settings { travel_accepted: 1, ..Default::default() };
-        assert!(!exported_settings(&on).unwrap().to_string().contains("travel"));
-        let file = |settings: serde_json::Value| Backup { app: "LazyPoe2".into(), kind: "all".into(), settings: Some(settings), ..Default::default() };
-        let forged = file(serde_json::json!({ "travelAccepted": 1 }));
-        assert_eq!(merged(&Settings::default(), &forged).unwrap().travel_accepted, 0);
-        assert_eq!(merged(&on, &file(exported_settings(&Settings::default()).unwrap())).unwrap().travel_accepted, 1);
-    }
-
-    /// A full backup of 0.3.34, with the trade-site login of that time and the chat command.
+    /// A full backup of 0.3.34 with removed fields still loads cleanly.
     #[test]
     fn an_old_backup_with_a_trade_login_still_loads_without_it() {
         let json = r#"{
@@ -338,9 +292,7 @@ mod tests {
         let summary = summarize(&Settings::default(), &parsed).unwrap();
         assert_eq!((summary.account, summary.saved), (true, 1));
         let next = merged(&Settings::default(), &parsed).unwrap();
-        assert_eq!((next.language.as_str(), next.trade.account.as_str(), next.trade.listings), ("fr", "Me#1234", 20));
-        assert!(next.chat_commands);
-        assert_eq!(next.shortcuts.hideout.code, "F6");
+        assert_eq!((next.trade.account.as_str(), next.trade.listings), ("Me#1234", 20));
         assert!(!serde_json::to_string(&parsed).unwrap().contains("0123456789abcdef"));
     }
 }

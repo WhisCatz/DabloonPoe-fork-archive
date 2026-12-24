@@ -7,11 +7,6 @@ import { t } from "../i18n";
 
 const settings = ref<Settings | null>(null);
 
-async function toggleChances() {
-  if (!settings.value) return;
-  settings.value = await saveSettings({ showChances: !settings.value.showChances });
-}
-
 async function toggleScreenRead() {
   if (!settings.value) return;
   settings.value = await saveSettings({ screenRead: !settings.value.screenRead });
@@ -34,17 +29,6 @@ onUnmounted(() => unlisten?.());
   <p class="help">{{ t("Named Skill/Support rewards may have no poe.ninja economy quote. Their level, quality and sockets affect trade prices. Copy the obtained gem and use Price check for a matching trade search; no trade searches are sent automatically for OCR reward rows.") }}</p>
   <section v-if="settings" class="experimental">
     <h2>{{ t("Experimental") }} <span class="badge">{{ t("beta") }}</span></h2>
-    <label class="check">
-      <input type="checkbox" :checked="settings.showChances" @change="toggleChances" />
-      <span>
-        <span class="name">{{ t("Show the chance of each possible mod") }}</span>
-        <span class="help">{{
-          t(
-            "From the spawn weights published by poe2db. The chance is for one modifier added by each picked currency (or by any currency when none is picked). Approximate: some modifiers have no known weight, and the game may have changed.",
-          )
-        }}</span>
-      </span>
-    </label>
     <label class="check">
       <input type="checkbox" :checked="settings.screenRead" @change="toggleScreenRead" />
       <span>

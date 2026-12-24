@@ -24,15 +24,9 @@ interface ShortcutRow {
   hold: boolean;
   /** Can be left without a key. */
   optional?: boolean;
-  /** Shown in Options → Chat commands instead of here. */
-  chat?: boolean;
 }
 
-/** "chat": only the chat command shortcuts (their own section), without this section's title and buttons. */
-const props = defineProps<{ section?: "chat" }>();
-
 const ROWS: ShortcutRow[] = [
-  { id: "notepad", name: "Notepad", help: "Open saved texts and regex rules. Not set by default.", hold: false, optional: true },
   { id: "modCheck", name: "Mod check", help: "Copies the hovered item and shows the overlay.", hold: false },
   {
     id: "modCheckSticky",
@@ -70,13 +64,6 @@ const ROWS: ShortcutRow[] = [
     optional: true,
   },
   {
-    id: "advancedCrafting",
-    name: "Advanced Crafting",
-    help: "Copies the hovered item and opens every crafting method on it, simulated: nothing is crafted in the game. Not set by default: the hammer button on the item and the price check does the same.",
-    hold: false,
-    optional: true,
-  },
-  {
     id: "advancedTrading",
     name: "Advanced Trading",
     help: "Copies the hovered item and opens every filter of the trade site, filled from it; with no item under the cursor, an empty search. Nothing is searched until you press Search. Not set by default: the button in the price check does the same.",
@@ -85,14 +72,6 @@ const ROWS: ShortcutRow[] = [
   },
   { id: "keepOpen", name: "Keep overlay open (hold)", help: "Hold it, or the mod check key, while moving the mouse away.", hold: true },
   { id: "closeOverlay", name: "Close overlay", help: "Only active while the overlay is shown.", hold: false },
-  {
-    id: "hideout",
-    name: "Go to hideout (/hideout)",
-    help: "Types /hideout in the game's chat and sends it. If Exiled Exchange also sends /hideout with this key, keep only one of them.",
-    hold: false,
-    optional: true,
-    chat: true,
-  },
   {
     id: "showWindow",
     name: "Open the LazyPoe2 window",
@@ -245,8 +224,8 @@ onUnmounted(() => {
 
 <template>
   <section v-if="settings" class="shortcuts">
-    <h2 v-if="!props.section">{{ t("Shortcuts") }}</h2>
-    <p v-if="!props.section" class="tip">
+    <h2>{{ t("Shortcuts") }}</h2>
+    <p class="tip">
       {{ t("Tip: use keys that no other overlay or tool already uses (Exiled Exchange, Path of Building…). Two programs listening to the same key can get in each other's way.") }}
     </p>
     <table>
@@ -258,7 +237,7 @@ onUnmounted(() => {
         </tr>
       </thead>
       <tbody>
-        <tr v-for="row in ROWS.filter((r) => !!r.chat === (props.section === 'chat'))" :key="row.id">
+        <tr v-for="row in ROWS" :key="row.id">
           <td>
             <div class="name">{{ t(row.name) }}</div>
             <div class="help">{{ t(row.help) }}</div>
@@ -289,10 +268,8 @@ onUnmounted(() => {
       </tbody>
     </table>
     <p v-if="message" class="message">{{ message }}</p>
-    <template v-if="!props.section">
-      <button class="reset" @click="resetDefaults">{{ t("Reset shortcuts") }}</button>
-      <button class="reset" @click="resetOverlayLayout">{{ t("Reset overlay size and position") }}</button>
-    </template>
+    <button class="reset" @click="resetDefaults">{{ t("Reset shortcuts") }}</button>
+    <button class="reset" @click="resetOverlayLayout">{{ t("Reset overlay size and position") }}</button>
   </section>
 </template>
 

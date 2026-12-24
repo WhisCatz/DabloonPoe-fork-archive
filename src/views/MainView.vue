@@ -1,32 +1,25 @@
 <script setup lang="ts">
-import AppIcon from "../components/AppIcon.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
-import { applyLanguage, t } from "../i18n";
+import { t } from "../i18n";
 import { debugState, watchDebugState } from "../debug";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import OptionsPanel from "../components/OptionsPanel.vue";
 import ItemView from "../components/ItemView.vue";
 import { scoreSkipped } from "../item/item-rules";
 import TitleBar from "../components/TitleBar.vue";
-import DonateBar from "../components/DonateBar.vue";
 import GggNotice from "../components/GggNotice.vue";
 import CrashDialog from "../components/CrashDialog.vue";
 import WhatsNew from "../components/WhatsNew.vue";
 import HelpGuide from "../components/HelpGuide.vue";
 import HelpPage from "../components/HelpPage.vue";
-import NotepadPanel from "../components/NotepadPanel.vue";
-import { createPlayedReturn } from "../wealth/played-return";
-import WealthPanel from "../components/WealthPanel.vue";
-import SpanishNote from "../components/SpanishNote.vue";
 import { invoke } from "@tauri-apps/api/core";
-import { dailyUpdateCheck, installUpdate, updateState } from "../updates";
-import { applyStrikeRemoved, applyTextColors, getSettings, saveSettings, type Settings } from "../settings";
+import { applyTextColors, getSettings, saveSettings, type Settings } from "../settings";
 import { prices, refreshPrices } from "../prices";
 import { marketName } from "../item/market";
 import MarketView from "../components/MarketView.vue";
 import type { ParsedItem } from "../item/parser";
 import type { ItemCopyEvent } from "../events";
-import { modData, modDataVersion, readItem, refreshModData } from "../mod-data";
+import { modData, modDataVersion, readItem } from "../mod-data";
 import { profileRules, saveProfileRules } from "../profiles";
 
 const item = ref<ParsedItem | null>(null);
@@ -34,7 +27,7 @@ const item = ref<ParsedItem | null>(null);
 watch(item, () => {
   if (settings.value?.prices) refreshPrices(settings.value.prices);
 });
-/** Currency, runes, essences…: their price (as in the overlay), not the crafting view. */
+/** Currency, runes, essences…: their price (as in the overlay). */
 const market = computed(() => (item.value ? marketName(item.value, modData, prices.snapshot?.values) : undefined));
 const error = ref<string | null>(null);
 const pasted = ref("");
@@ -43,43 +36,9 @@ const settings = ref<Settings | null>(null);
 const optionsOpen = ref(false);
 /** Help view ("?" in the title bar): each feature and how to use it. */
 const helpOpen = ref(false);
-const wealthOpen = ref(false);
-const playedPending = ref(false);
-const playedReturn = createPlayedReturn(
-  (pending) => { playedPending.value = pending; },
-  () => invoke("send_played", { windowAction: "return" }),
-);
-watch([wealthOpen, optionsOpen, helpOpen], () => playedReturn.cancel(), { flush: "sync" });
-const notepadOpen = ref(false);
-/** The note to open for editing (double-click on a screen note); `seq` refocuses the same note again. */
-const noteToEdit = ref<{ index: number; seq: number }>();
-function openNotepad(event?: { payload?: unknown }) {
-  const index = event?.payload;
-  if (typeof index === "number" && Number.isInteger(index) && index >= 0) noteToEdit.value = { index, seq: (noteToEdit.value?.seq ?? 0) + 1 };
-  openedFrom = null;
-  optionsOpen.value = false;
-  helpOpen.value = false;
-  wealthOpen.value = false;
-  notepadOpen.value = true;
-}
-watch([optionsOpen, helpOpen, wealthOpen], (views) => { if (views.some(Boolean)) notepadOpen.value = false; });
-/** The title bar's pin. */
-const pinned = ref(false);
-watch([optionsOpen, helpOpen], ([options, help]) => { if (options || help) wealthOpen.value = false; });
 watch(optionsOpen, (open) => open && (helpOpen.value = false));
 watch(helpOpen, (open) => open && (optionsOpen.value = false));
-watch(() => settings.value?.language, applyLanguage, { immediate: true });
 watch(() => settings.value?.textColors, applyTextColors, { immediate: true, deep: true });
-watch(() => settings.value?.overlay.strikeRemoved, applyStrikeRemoved, { immediate: true });
-/** Donors don't see the donate bar. */
-const supporter = ref(true);
-/** "I have a code" in the donate bar: options open on the donor code form. */
-const enterCode = ref(false);
-const refreshSupporter = async () => (supporter.value = await invoke<boolean>("supporter_status"));
-function openCodeForm() {
-  enterCode.value = true;
-  optionsOpen.value = true;
-}
 
 /** Options or help opened from the overlay's buttons: "Back" goes back to the overlay. */
 interface OpenedFrom {
@@ -118,31 +77,23 @@ let unlisten: UnlistenFn | undefined;
 let unlistenSettings: UnlistenFn | undefined;
 let unlistenOptions: UnlistenFn | undefined;
 let unlistenHelp: UnlistenFn | undefined;
-let unlistenNotepad: UnlistenFn | undefined;
 let unlistenSearch: UnlistenFn | undefined;
 /** A search for the options, from a line of the overlay (a new object each time, so it runs again). */
 const optionsSearch = ref<{ text: string } | null>(null);
 function dismissMainView() {
-  playedReturn.cancel();
-  notepadOpen.value = false;
   // Clear the return route first: closing must never reopen an overlay.
   openedFrom = null;
   optionsOpen.value = false;
   helpOpen.value = false;
-  enterCode.value = false;
   optionsSearch.value = null;
 }
 onMounted(async () => {
   watchDebugState();
   try {
     settings.value = await getSettings();
-    dailyUpdateCheck();
     refreshPrices(settings.value.prices);
-    refreshModData();
-    refreshSupporter();
     unlistenSettings = await listen<Settings>("settings-changed", ({ payload }) => {
       settings.value = payload;
-      refreshSupporter();
       refreshPrices(payload.prices);
     });
     unlistenHelp = await listen<OpenedFrom | null>("open-help", ({ payload }) => {
@@ -152,9 +103,7 @@ onMounted(async () => {
     unlistenOptions = await listen<OpenedFrom | null>("open-options", ({ payload }) => {
       openedFrom = payload?.fromOverlay ? payload : null;
       optionsOpen.value = true;
-      enterCode.value = false;
     });
-    unlistenNotepad = await listen("open-notepad", openNotepad);
     unlistenSearch = await listen<string>("options-search", ({ payload }) => (optionsSearch.value = { text: payload }));
     unlisten = await listen<ItemCopyEvent>("item-copy", ({ payload }) => {
       if (payload.status === "copied") showItem(payload.text, true);
@@ -165,51 +114,31 @@ onMounted(async () => {
   }
 });
 onUnmounted(() => {
-  playedReturn.cancel();
   unlisten?.();
   unlistenSettings?.();
   unlistenOptions?.();
   unlistenHelp?.();
   unlistenSearch?.();
-  unlistenNotepad?.();
 });
 </script>
 
 <template>
   <div class="window">
   <TitleBar
-    :played-pending="playedPending"
     @closing="dismissMainView"
-    @abandon-played="playedReturn.cancel()"
-    @pinned="(on) => (pinned = on)"
     :options-open="optionsOpen"
     :help-open="helpOpen"
-    :back-open="wealthOpen || notepadOpen"
-    @toggle-options="optionsOpen = !optionsOpen; enterCode = false"
+    @toggle-options="optionsOpen = !optionsOpen"
     @toggle-help="helpOpen = !helpOpen"
-    @back="wealthOpen = false; notepadOpen = false"
   />
   <main class="container">
-    <!-- Wealth and Notepad are left through the title bar's back arrow, so their buttons only show elsewhere. -->
-    <template v-if="!wealthOpen && !notepadOpen">
-    <button class="wealth-access" @click="wealthOpen = true; optionsOpen = false; helpOpen = false"><AppIcon name="vault" /> {{ t("Wealth") }}</button>
-    <button class="wealth-access" @click="openNotepad()"><AppIcon name="notebook-pen" /> {{ t("Notepad") }}</button>
-    </template>
-    <NotepadPanel v-if="notepadOpen && settings" :settings="settings" :focus-note="noteToEdit" @saved="settings = $event" />
-    <WealthPanel v-else-if="wealthOpen" :settings="settings" :pinned="pinned" @played-sending="playedReturn.begin()" @played-finished="playedReturn.finish()" @chat-options="optionsSearch = { text: t('Send /played') }; optionsOpen = true" />
-    <template v-else>
     <div v-if="debugState.recording" class="note-bad recording-banner">
       <span class="dot"></span> {{ t("Recording a problem") }}
       <button @click="optionsOpen = true">{{ t("Options") }}</button>
     </div>
-    <div v-if="updateState.available" class="note-good update-banner">
-      {{ t("LazyPoe2 {version} is available.", { version: updateState.available.version }) }}
-      <button v-if="updateState.progress === null" class="primary" @click="installUpdate">{{ t("Install and restart") }}</button>
-      <span v-else>{{ t("Downloading… {percent}%", { percent: updateState.progress }) }}</span>
-    </div>
     <template v-if="optionsOpen">
       <h1 class="options-title">{{ t("Options") }}</h1>
-      <OptionsPanel :start-unlock="enterCode" :start-search="optionsSearch" />
+      <OptionsPanel :start-search="optionsSearch" />
     </template>
     <HelpPage v-else-if="helpOpen" :settings="settings" @open-options="optionsOpen = true" />
     <template v-else>
@@ -226,11 +155,8 @@ onUnmounted(() => {
       :name="market"
       :units="settings?.prices?.units"
       :league="prices.snapshot?.league ?? 'Standard'"
-      :sellers="false"
-      :options="settings?.trade"
     />
-    <ItemView v-else-if="item" :item="item" currency-bar :default-currencies="settings?.defaultCurrencies" :multi-currency="settings?.currencyMulti" :show-chances="settings?.showChances"
-      :price-units="settings?.prices?.enabled ? settings.prices.units : []"
+    <ItemView v-else-if="item" :item="item"
       :rules="profileRules(settings)"
       :score-levels="settings?.itemCheck?.showScore && !scoreSkipped(item, settings.itemCheck.scoreSkip) ? settings?.itemCheck?.levels : undefined"
       :my-gear="settings?.myGear"
@@ -248,13 +174,9 @@ onUnmounted(() => {
     </details>
     <p class="hint data">{{ t("Mod data: RePoE PoE2 {version} ({date})", { version: modDataVersion.version, date: modDataVersion.date }) }}</p>
     </template>
-    </template>
   </main>
-  <DonateBar v-if="!supporter" @enter-code="openCodeForm" />
-  <!-- Outside the scrolling content and the donate bar: always visible, for supporters too. -->
   <GggNotice class="window-notice" />
   <WhatsNew />
-  <SpanishNote />
   <CrashDialog />
   </div>
 </template>

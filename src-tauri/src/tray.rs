@@ -47,19 +47,18 @@ fn from_overlay(app: &AppHandle) -> serde_json::Value {
 #[tauri::command]
 pub fn back_to_overlay(app: AppHandle, hide_main: bool) {
     if hide_main && let Some(window) = app.get_webview_window(MAIN_LABEL) {
-        crate::note_overlay::lock_all(window.app_handle());
         let _ = window.hide();
     }
     crate::overlay::reopen(&app);
 }
 
 pub fn create(app: &App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open LazyPoe2", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "Open DabloonPoe", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &quit])?;
 
     let mut tray = TrayIconBuilder::with_id("main")
-        .tooltip("LazyPoe2")
+        .tooltip("DabloonPoe")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -81,22 +80,11 @@ pub fn create(app: &App) -> tauri::Result<()> {
 
 /// Closing the main window hides it to the tray instead of quitting.
 pub fn on_window_event(window: &Window, event: &WindowEvent) {
-    if window.label() == MAIN_LABEL
-        && match event {
-            // Clicking a screen note can move the focus to it: the menu is still in use then.
-            WindowEvent::Focused(false) => !crate::note_overlay::note_in_front(window.app_handle()),
-            WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => true,
-            _ => false,
-        }
-    {
-        crate::note_overlay::lock_all(window.app_handle());
-    }
     if let WindowEvent::CloseRequested { api, .. } = event
         && window.label() == MAIN_LABEL
     {
         api.prevent_close();
         crate::labels::hide_labels(window.app_handle().clone());
-        crate::note_overlay::lock_all(window.app_handle());
         let _ = window.hide();
     }
 }
