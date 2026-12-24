@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import AppIcon from "./AppIcon.vue";
-// Main window's help: what LazyPoe2 does, each feature with its shortcut (as set in the options).
+// Main window's help: what DabloonPoe does, each feature with its shortcut (as set in the options).
 import type { IconName } from "../icons";
 import { computed } from "vue";
 import { t } from "../i18n";

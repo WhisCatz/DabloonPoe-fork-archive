@@ -56,7 +56,7 @@ onUnmounted(() => unlisten?.());
   <div v-if="error" class="backdrop" @click.self="error = null">
     <div class="dialog crash" role="alertdialog">
       <h2><span class="glyph">⚠</span> {{ t("Something went wrong") }}</h2>
-      <p>{{ t("LazyPoe2 hit an unexpected error. The details were saved in the log. Reporting it helps fix it for everyone.") }}</p>
+      <p>{{ t("DabloonPoe hit an unexpected error. The details were saved in the log. Reporting it helps fix it for everyone.") }}</p>
       <pre>{{ error }}</pre>
       <p v-if="note" class="note">{{ note }}</p>
       <div class="buttons">

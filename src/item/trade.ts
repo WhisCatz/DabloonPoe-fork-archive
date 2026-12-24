@@ -172,9 +172,10 @@ const CATEGORIES: Record<string, string> = {
 const COPIED_CATEGORIES = new Map(Object.entries(CATEGORIES).map(([cls, category]) => [classLabel(cls), category]));
 
 /** Shown instead of searching for an item whose base and kind are both unknown. */
-export const UNKNOWN_BASE = "LazyPoe2 doesn't know this item's base type, so no search was sent.";
+export const UNKNOWN_BASE = "DabloonPoe doesn't know this item's base type, so no search was sent.";
 
 export type RowGroup = "weapon" | "defence" | "total" | "socket" | "implicit" | "prefix" | "suffix" | "unique" | "enchant" | "skill" | "rune";
+export type ModOrigin = "fractured" | "desecrated" | "crafted";
 
 /** One thing the search can ask for. */
 export interface TradeRow {
@@ -187,6 +188,8 @@ export interface TradeRow {
   /** Trade filter: a stat id ("explicit.stat_…", "pseudo.…") or an equipment filter ("ev", "pdps"…). */
   /** alts: the same text's other stat ids; weighted: combined stats (count in-overlay, weighted sum on site). */
   target: { kind: "stat"; id: string; alts?: string[]; weighted?: string[] } | { kind: "equipment"; id: string };
+  /** Special mod origin (Fractured, Desecrated, Crafted) that can be searched specifically or as a generic explicit. */
+  origin?: ModOrigin;
   /** The item's value (negative for a "reduced" line searched as "increased"). */
   value: number;
   /** Negative as written on the item ("-13% to Cold Resistance"): searched as a minimum. */
@@ -210,6 +213,8 @@ export interface RowPick {
   checked: boolean;
   min?: number;
   max?: number;
+  /** For fractured/desecrated/crafted mods: true searches that specific origin group, false searches any explicit. */
+  useOrigin?: boolean;
 }
 export type Picks = Record<string, RowPick>;
 
@@ -277,6 +282,7 @@ interface StatLine {
   group: RowGroup;
   id?: string;
   alts?: string[];
+  origin?: ModOrigin;
   value: number;
   flag: boolean;
   range?: [number, number];
@@ -466,9 +472,18 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
         .replace(/\s*\((?:implicit|implicite|rune|enchant|crafted|fractured|desecrated|augmented)\)$/i, "");
       const english = statKey(bare).replace(/\u2019/g, "'");
       const { id, sign, alts } = relic ? relicStatId(english, data) : statId(english, /^allocates /.test(english) ? "explicit" : group === "implicit" ? "implicit" : "explicit", localStat(english), data);
+      const rawOrigin: ModOrigin | undefined =
+        mod.qualifier?.includes("Fractured") || /\(fractured\)$/i.test(line)
+          ? "fractured"
+          : mod.qualifier?.includes("Desecrated") || /\(desecrated\)$/i.test(line)
+            ? "desecrated"
+            : mod.qualifier?.includes("Crafted") || /\(crafted\)$/i.test(line)
+              ? "crafted"
+              : undefined;
+      const origin = id?.startsWith("explicit.") ? rawOrigin : undefined;
       const { value, range } = lineValue(line);
       if (!id) unknown.push(line);
-      const same = id ? lines.find((x) => x.id === id && x.group === group) : undefined;
+      const same = id ? lines.find((x) => x.id === id && x.group === group && x.origin === origin) : undefined;
       if (same && value !== undefined) {
         same.sourceKeys = [...(same.sourceKeys ?? [same.key]), `m${m}l${l}`];
         same.value = round(same.value + value * sign);
@@ -477,7 +492,7 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
         same.tier = Math.min(same.tier ?? 99, mod.tier ?? 99);
         return;
       }
-      lines.push({ key: `m${m}l${l}`, line, english, group, id, alts, value: (value ?? 0) * sign, flag: value === undefined, range, tier: mod.tier, reduced: sign < 0 });
+      lines.push({ key: `m${m}l${l}`, line, english, group, id, alts, origin, value: (value ?? 0) * sign, flag: value === undefined, range, tier: mod.tier, reduced: sign < 0 });
     });
   });
 
@@ -507,6 +522,7 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
       group: x.group,
       label: x.line,
       target: { kind: "stat", id: x.id!, ...(x.alts ? { alts: x.alts } : {}) },
+      ...(x.origin ? { origin: x.origin } : {}),
       value: x.value,
       range: x.range,
       tier: x.tier,
@@ -520,6 +536,21 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
       if (row) row.partOf = [...(row.partOf ?? []), total.key];
     }
   };
+
+  // Waystones: expose the official "# Modifiers" pseudo stat (essential for pricing 6-8 mod maps).
+  const isWaystone = category === "map.waystone" || /^Waystones?$/i.test(item.itemClass);
+  if (isWaystone) {
+    const affixCount = item.mods.filter((m) => m.kind === "prefix" || m.kind === "suffix").length;
+    if (affixCount > 0) {
+      rows.push({
+        key: "t-pseudo_number_of_affix_mods",
+        group: "total",
+        label: "Modifiers",
+        target: { kind: "stat", id: "pseudo.pseudo_number_of_affix_mods" },
+        value: affixCount,
+      });
+    }
+  }
 
   // Weapon: DPS (physical at 20% quality), from the damage and attack speed modifiers.
   const dps = isWeapon ? weaponDps(item) : undefined;
@@ -658,6 +689,7 @@ export function presetPicks(found: TradeRows, preset: Preset, options: TradeOpti
       const part = byKey.get(k);
       return !!part && partTicked(part);
     });
+  const isWaystone = found.category === "map.waystone";
   for (const r of found.rows) {
     let checked = false;
     if (preset !== "base" && found.unique) {
@@ -670,6 +702,9 @@ export function presetPicks(found: TradeRows, preset: Preset, options: TradeOpti
         (ticks === "all" || (ticks === "rolled" && !!x.range && x.range[0] !== x.range[1]));
       // Totals, defences and DPS follow the same option as on other items.
       checked = r.parts ? totalTicked(r, line) : line(r) && ownRow(r);
+    } else if (preset !== "base" && isWaystone && preset === "similar") {
+      // Waystones: price-check by # Modifiers (and Tier/Base) by default, not by the 8 random map mods.
+      checked = r.key === "t-pseudo_number_of_affix_mods";
     } else if (preset !== "base") {
       if (r.parts) {
         checked = totalTicked(r, (part) => isMod(part) && wanted(part));
@@ -693,12 +728,13 @@ export function presetPicks(found: TradeRows, preset: Preset, options: TradeOpti
     }
     // Sockets: always up to the user, whatever the preset and the options tick.
     if (r.group === "socket") checked = false;
+    const originPick = r.origin ? { useOrigin: true } : {};
     if (r.flag) {
-      picks[r.key] = { checked };
+      picks[r.key] = { checked, ...originPick };
       continue;
     }
-    const min = minimum(r.value, percent, r.negative);
-    picks[r.key] = min < 0 && !r.negative ? { checked, max: min } : { checked, min };
+    const min = r.key === "t-pseudo_number_of_affix_mods" ? r.value : minimum(r.value, percent, r.negative);
+    picks[r.key] = min < 0 && !r.negative ? { checked, max: min, ...originPick } : { checked, min, ...originPick };
   }
   return picks;
 }
@@ -714,6 +750,8 @@ export function tradeQuery(found: TradeRows, picks: Picks, options: TradeOptions
     const [id, option] = target.split("|");
     return { id, value: option === undefined ? value : { option: Number(option) }, disabled: false };
   };
+  const resolveOrigin = (id: string, r: TradeRow, p: RowPick) =>
+    r.origin && p.useOrigin && id.startsWith("explicit.") ? `${r.origin}.${id.slice("explicit.".length)}` : id;
   const either: object[] = [];
   const equipment: Record<string, { min?: number; max?: number }> = {};
   for (const r of found.rows) {
@@ -740,8 +778,8 @@ export function tradeQuery(found: TradeRows, picks: Picks, options: TradeOptions
         });
       }
     } else if (r.target.alts)
-      either.push({ type: "count", value: { min: 1 }, filters: [r.target.id, ...r.target.alts].map((id) => statFilter(id, value)) });
-    else filters.push(statFilter(r.target.id, value));
+      either.push({ type: "count", value: { min: 1 }, filters: [r.target.id, ...r.target.alts].map((id) => statFilter(resolveOrigin(id, r, p), value)) });
+    else filters.push(statFilter(resolveOrigin(r.target.id, r, p), value));
   }
   const byCategory = !!found.category && (!found.resolved || (!found.unique && !options.sameBase));
   const rarity = found.unique ? "unique" : options.rarity && options.rarity !== "any" ? options.rarity : "nonunique";

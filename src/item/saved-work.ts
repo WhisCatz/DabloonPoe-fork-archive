@@ -1,6 +1,6 @@
 // Trades saved by the user: what goes in the file, and how it is read back. The app keeps
 // them in saved.json (src-tauri/src/saved.rs). Reading never trusts the file: it may be damaged, or
-// from a version of LazyPoe2 or the trade site that had other filters. What can still be used opens,
+// from a version of DabloonPoe or the trade site that had other filters. What can still be used opens,
 // and each thing left out or changed is said.
 
 import {
@@ -53,7 +53,7 @@ const texts = (x: unknown): string[] => list(x).filter(isText);
 const only = (x: Raw, keys: string[], ok: (v: unknown) => boolean): Raw => Object.fromEntries(keys.filter((k) => ok(x[k])).map((k) => [k, x[k]]));
 
 const newer = (version: unknown): Problem[] =>
-  isNumber(version) && version > SAVED_VERSION ? [{ text: say("Saved by a newer LazyPoe2: what this version doesn't know is left out.") }] : [];
+  isNumber(version) && version > SAVED_VERSION ? [{ text: say("Saved by a newer DabloonPoe: what this version doesn't know is left out.") }] : [];
 
 /** The list's row of an entry: a damaged one keeps its name, so it can be told and deleted. */
 export function readEntry(x: unknown): SavedEntry | undefined {

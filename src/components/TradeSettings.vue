@@ -103,7 +103,7 @@ onUnmounted(() => unlisten?.());
         <option :value="20">{{ t("The 20 cheapest") }}</option>
       </select>
     </div>
-    <p class="help">{{ t("Each price check is one search on the trade site, plus one request per 10 prices. The site limits how many it accepts: LazyPoe2 keeps within its limits and says when to wait. For more, open the search on the trade site.") }}</p>
+    <p class="help">{{ t("Each price check is one search on the trade site, plus one request per 10 prices. The site limits how many it accepts: DabloonPoe keeps within its limits and says when to wait. For more, open the search on the trade site.") }}</p>
 
     <p class="name next">{{ t("Rows ticked at first") }}</p>
     <label class="check">

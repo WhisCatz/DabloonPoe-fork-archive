@@ -818,7 +818,7 @@ html.overlay, html.overlay body { background: transparent; overflow: hidden; }
   position: sticky; top: 0.4em; z-index: 11; height: 0;
   margin: 0; padding-right: 0.45em; display: flex; justify-content: flex-end; gap: 0.25rem;
 }
-/* "Support LazyPoe2", kept at the bottom edge (sticky offsets count from inside the panel's padding). */
+/* "Support DabloonPoe", kept at the bottom edge (sticky offsets count from inside the panel's padding). */
 .donate { position: sticky; bottom: 0; z-index: 2; margin-top: 0.25em; border-radius: 5px 5px 12px 12px; box-shadow: 0 0.4em 0 0.3em var(--cover); }
 .donate button { width: 100%; text-align: left; font-size: calc(var(--u) * 0.86); font-weight: 400; padding: 0.35em 1em; border-radius: 5px 5px 12px 12px; background: var(--pane-solid); }
 .donate .heart { color: var(--heart); }

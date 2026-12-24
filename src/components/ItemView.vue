@@ -118,7 +118,7 @@ function toggleCompare(slot: string) {
   emit("layout");
 }
 const MANUAL =
-  "Your gear is saved by hand: copy your own item in game, then click \"This is my gear\". LazyPoe2 never reads what your character wears: doing it automatically would break GGG's rules.";
+  "Your gear is saved by hand: copy your own item in game, then click \"This is my gear\". DabloonPoe never reads what your character wears: doing it automatically would break GGG's rules.";
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `${n}` : "=");
 
 // Item check: each modifier coloured by the profile's rule on its family.

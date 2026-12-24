@@ -214,7 +214,7 @@ watch([unfolded, entries, asked, renaming, error, done, problems, filter, unread
         <button type="button" class="primary" :disabled="busy" @click="save">{{ t("Save") }}</button>
       </form>
       <input v-if="entries.length > SHOWN_WITHOUT_FILTER" class="search" type="search" :value="filter" :placeholder="t('Find a saved entry')" :aria-label="t('Find a saved entry')" @input="filter = typed($event)" />
-      <p v-if="!entries.length" class="hint">{{ t("Nothing saved yet. What you save stays on this computer, in LazyPoe2's own file.") }}</p>
+      <p v-if="!entries.length" class="hint">{{ t("Nothing saved yet. What you save stays on this computer, in DabloonPoe's own file.") }}</p>
       <p v-else-if="!found.length" class="hint">{{ t("Nothing matches this search.") }}</p>
       <ul class="entries">
         <li v-for="e in found" :key="e.id" class="entry" :class="{ current: e.id === current }">

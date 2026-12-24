@@ -114,7 +114,7 @@ export interface Settings {
     advancedTrading: Binding;
     keepOpen: Binding;
     closeOverlay: Binding;
-    /** Opens the LazyPoe2 window from anywhere; code "" = not set. */
+    /** Opens the DabloonPoe window from anywhere; code "" = not set. */
     showWindow: Binding;
   };
   /** A second key for each shortcut ("Alternate"); code "" = none (the default). */
@@ -194,7 +194,7 @@ export interface Settings {
   /** Option sections the user collapsed. */
   optionsCollapsed: string[];
   optionsHidden?: string[];
-  /** Quit LazyPoe2 once Path of Exile 2, seen running this session, has stayed closed for 10 s. */
+  /** Quit DabloonPoe once Path of Exile 2, seen running this session, has stayed closed for 10 s. */
   quitWithGame: boolean;
   /** The version whose "What's new" was seen ("" in settings from before it existed). */
   lastSeenVersion: string;

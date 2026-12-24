@@ -97,7 +97,7 @@ const sections = computed<Section[]>(() => {
         "The pin keeps it open: then move it and resize it from its edges.",
         "The × at the top right closes it, pinned or not. Other pinned overlays stay open.",
         "Every shortcut can be changed in Options → Shortcuts, with a key or a mouse button.",
-        "To have LazyPoe2 quit with the game, tick Quit LazyPoe2 when Path of Exile 2 closes in Options (off by default; it waits 10 seconds after the game closes).",
+        "To have DabloonPoe quit with the game, tick Quit DabloonPoe when Path of Exile 2 closes in Options (off by default; it waits 10 seconds after the game closes).",
       ].map((step) => t(step, { keep: keyLabel(k?.keepOpen), close: keyLabel(k?.closeOverlay) })),
     },
   ];
