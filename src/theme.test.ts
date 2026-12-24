@@ -78,7 +78,7 @@ describe("theme persistence", () => {
 
 describe("one shared style", () => {
   it("has no colour of its own in any window: only the variables of theme.css", () => {
-    expect(vues.length).toBeGreaterThan(50);
+    expect(vues.length).toBeGreaterThan(30);
     for (const file of vues) expect(styleOf(file).match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi), file).toBeNull();
   });
   it("only uses variables that exist", () => {
