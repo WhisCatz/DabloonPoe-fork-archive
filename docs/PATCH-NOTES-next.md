@@ -1,4 +1,4 @@
-# Path of Exile 2 patch 1.0.1 (not published yet)
+# 0.3.41: Path of Exile 2 patch 1.0.1
 
 - Rings and amulets: the new values of increased Fire, Cold, Lightning, Chaos and Spell Damage. An item found before the patch keeps its tier, and a Divine Orb is simulated with the new values, as GGG's notes state.
 - Rings and amulets: chances follow what GGG announced (elemental and Chaos Damage on rings, Life Regeneration). They are marked "≈": GGG gives rounded figures. Cast Speed has no known weight, before or after the patch: "?".

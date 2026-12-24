@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.41
+
+**Ready for patch 1.0.1**
+
+- Patch 1.0.1 data: new values and chances on rings and amulets, new bases, essences and Runeforging recipes, reforging modifiers, instilling recipes, and new items in price searches.
+- An item found before the patch keeps its tier. A chance marked “≈” is approximate: GGG only gives rounded figures. What has no known rule yet is said so.
+- Wealth reads the game's Currency tab again: the patch had changed its look.
+- New: the screen read (Alt + B by default) on the Currency tab shows the price of each stack in its cell, and the total. The free slots at the bottom aren't read.
+- This reading was checked in the game at 1440p only. At other sizes (1080p, 4K…), it hasn't been checked yet on real captures of the new tab: compare the counts with the game.
+
 ## 0.3.40
 
 **A quieter theme: Slate and gold**
