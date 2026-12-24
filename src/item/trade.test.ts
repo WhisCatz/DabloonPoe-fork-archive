@@ -412,26 +412,26 @@ Item Level: 80
 { Suffix Modifier "of the Abyss" (Tier: 1) — Desecrated }
 +35(31-35)% to Fire Resistance (desecrated)`)!;
 
-  it("switches between origin-specific and generic explicit stat IDs based on useOrigin", () => {
+  it("switches between generic explicit and origin-specific stat IDs based on useOrigin", () => {
     const found = tradeRows(item, data);
     const frac = found.rows.find((r) => r.origin === "fractured");
     const desc = found.rows.find((r) => r.origin === "desecrated");
     expect(frac).toBeDefined();
     expect(desc).toBeDefined();
     const picks = presetPicks(found, "exact", DEFAULT_TRADE_OPTIONS);
-    expect(picks[frac!.key]?.useOrigin).toBe(true);
-    expect(picks[desc!.key]?.useOrigin).toBe(true);
-    const qOrigin = tradeQuery(found, picks, DEFAULT_TRADE_OPTIONS, item) as Query;
-    const idsOrigin = qOrigin.query.stats[0].filters.map((f: { id: string }) => f.id);
-    expect(idsOrigin.some((id: string) => id.startsWith("fractured.stat_"))).toBe(true);
-    expect(idsOrigin.some((id: string) => id.startsWith("desecrated.stat_"))).toBe(true);
-
-    // Turning useOrigin off falls back to explicit.stat_*
-    picks[frac!.key] = { ...picks[frac!.key], useOrigin: false };
-    picks[desc!.key] = { ...picks[desc!.key], useOrigin: false };
+    expect(picks[frac!.key]?.useOrigin).toBe(false);
+    expect(picks[desc!.key]?.useOrigin).toBe(false);
     const qExplicit = tradeQuery(found, picks, DEFAULT_TRADE_OPTIONS, item) as Query;
     const idsExplicit = qExplicit.query.stats[0].filters.map((f: { id: string }) => f.id);
     expect(idsExplicit.some((id: string) => id.startsWith("fractured.stat_"))).toBe(false);
     expect(idsExplicit.some((id: string) => id.startsWith("desecrated.stat_"))).toBe(false);
+
+    // Turning useOrigin on restricts to fractured.stat_* / desecrated.stat_*
+    picks[frac!.key] = { ...picks[frac!.key], useOrigin: true };
+    picks[desc!.key] = { ...picks[desc!.key], useOrigin: true };
+    const qOrigin = tradeQuery(found, picks, DEFAULT_TRADE_OPTIONS, item) as Query;
+    const idsOrigin = qOrigin.query.stats[0].filters.map((f: { id: string }) => f.id);
+    expect(idsOrigin.some((id: string) => id.startsWith("fractured.stat_"))).toBe(true);
+    expect(idsOrigin.some((id: string) => id.startsWith("desecrated.stat_"))).toBe(true);
   });
 });

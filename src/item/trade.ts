@@ -728,7 +728,7 @@ export function presetPicks(found: TradeRows, preset: Preset, options: TradeOpti
     }
     // Sockets: always up to the user, whatever the preset and the options tick.
     if (r.group === "socket") checked = false;
-    const originPick = r.origin ? { useOrigin: true } : {};
+    const originPick = r.origin ? { useOrigin: false } : {};
     if (r.flag) {
       picks[r.key] = { checked, ...originPick };
       continue;
