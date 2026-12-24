@@ -28,8 +28,6 @@ const props = defineProps<{
   work: () => string;
   /** Opens an entry; null when nothing can be read from it. */
   open: (entry: SavedEntry) => Promise<Problem[] | null>;
-  /** The price of a craft's materials now. */
-  cost?: (materials: NonNullable<SavedAbout["materials"]>) => string;
   /** The list shown from the start. */
   unfolded?: boolean;
   /** A saved entry is shown over the copied item: the button that goes back to it. */
@@ -39,7 +37,7 @@ const emit = defineEmits<{ layout: []; leave: [] }>();
 
 /** Marks a text shown through t(). */
 const say = (text: string) => text;
-const TITLES = { craft: say("Saved crafts"), trade: say("Saved trades") };
+const TITLES = { trade: say("Saved trades") };
 const SHOWN_WITHOUT_FILTER = 8;
 const unfolded = ref(!!props.unfolded);
 const entries = ref<SavedEntry[]>([]);
@@ -89,8 +87,6 @@ const lineOf = (e: SavedEntry) =>
   [
     e.about.label,
     e.saved ? new Date(e.saved).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "",
-    e.about.steps === undefined ? "" : e.about.steps === 1 ? t("1 step") : t("{n} steps", { n: e.about.steps }),
-    e.about.materials?.length && props.cost ? props.cost(e.about.materials) : "",
   ].filter(Boolean).join(" · ");
 
 // --- Changes ------------------------------------------------------------------------------------

@@ -11,10 +11,10 @@ const NOTICE = "This product isn't affiliated with or endorsed by Grinding Gear 
 const state = vi.hoisted(() => {
   vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, clearInterval() {} });
   vi.stubGlobal("localStorage", { getItem: () => null, setItem() {} });
-  return { supporter: false };
+  return {};
 });
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: async (command: string) => (command === "get_settings" ? { language: "en", checkUpdates: false, overlay: {} } : command === "supporter_status" ? state.supporter : null),
+  invoke: async (command: string) => (command === "get_settings" ? { language: "en", overlay: {} } : null),
 }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "0.0.0" }));
@@ -24,7 +24,6 @@ const empty = vi.hoisted(() => () => ({ default: { render: () => null } }));
 vi.mock("./TitleBar.vue", empty);
 vi.mock("./HelpGuide.vue", empty);
 vi.mock("./WhatsNew.vue", empty);
-vi.mock("./SpanishNote.vue", empty);
 vi.mock("./CrashDialog.vue", empty);
 afterAll(() => { vi.unstubAllGlobals(); });
 
@@ -44,10 +43,9 @@ async function mount(component: unknown) {
 }
 const notices = (node: ViewNode) => node.all("p").filter((p) => p.text === NOTICE);
 
-it.each([false, true])("the main window shows it outside the scrolling content (supporter: %s)", async (supporter) => {
-  state.supporter = supporter;
+it("the main window shows it outside the scrolling content", async () => {
+  void state;
   const { root, app } = await mount(MainView);
-  expect(root.all("footer", "donate-bar")).toHaveLength(supporter ? 0 : 1);
   expect(notices(root)).toHaveLength(1);
   expect(notices(root)[0]!.parent!.hasClass("window")).toBe(true);
   expect(notices(root.all("main")[0]!)).toHaveLength(0);

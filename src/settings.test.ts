@@ -27,7 +27,6 @@ describe("settings changes", () => {
 it("resets and lists every shortcut the app has", () => {
   const fields = rust.match(/pub struct Shortcuts \{([\s\S]*?)\n\}/)![1]!;
   const ids = [...fields.matchAll(/pub (\w+): Binding/g)].map((m) => m[1]!.replace(/_(\w)/g, (_, c: string) => c.toUpperCase())).sort();
-  expect(ids).toContain("notepad");
   expect(Object.keys(DEFAULT_SHORTCUTS).sort()).toEqual(ids);
   const rows = shortcutSettings.slice(shortcutSettings.indexOf("const ROWS"), shortcutSettings.indexOf("const settings ="));
   expect([...rows.matchAll(/\bid: "(\w+)"/g)].map((m) => m[1]).sort()).toEqual(ids);

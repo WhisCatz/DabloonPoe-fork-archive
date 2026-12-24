@@ -96,14 +96,9 @@ describe("the league searched", () => {
 });
 
 it("nothing is searched or opened before the league is known", () => {
-  for (const name of ["openExchange", "searchTrade"]) {
-    const body = overlay.slice(overlay.indexOf(`async function ${name}()`));
-    expect(body.indexOf("await leagueKnown()")).toBeGreaterThan(0);
-    expect(body.indexOf("await leagueKnown()")).toBeLessThan(body.indexOf("openUrl("));
-  }
+  const body = overlay.slice(overlay.indexOf("async function searchTrade()"));
+  expect(body.indexOf("await leagueKnown()")).toBeGreaterThan(0);
+  expect(body.indexOf("await leagueKnown()")).toBeLessThan(body.indexOf("openUrl("));
   expect(overlay).not.toContain('"Standard"');
   expect(tradePanel).toContain("if (found.value.searchable && props.league) return false;");
-  const sellers = marketView.slice(marketView.indexOf("async function loadSellers()"));
-  expect(sellers.indexOf("if (!props.league)")).toBeLessThan(sellers.indexOf('"trade_exchange"'));
-  expect(marketView).toContain("props.league && exchangeUrl(");
 });

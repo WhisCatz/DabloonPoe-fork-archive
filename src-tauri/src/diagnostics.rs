@@ -5,7 +5,7 @@ use tauri::AppHandle;
 use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
 use windows::core::{HSTRING, w};
 
-use crate::{log, settings, supporter, win};
+use crate::{log, settings, win};
 
 /// A string value under HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion.
 fn windows_value(name: &str) -> Option<String> {
@@ -52,7 +52,7 @@ pub fn summary(app: &AppHandle) -> String {
         None => "not running".into(),
     };
     [
-        format!("LazyPoe2 {}", app.package_info().version),
+        format!("DabloonPoe {}", app.package_info().version),
         format!("System: {}", windows_version()),
         format!("Game window: {game}"),
         format!(
@@ -66,17 +66,12 @@ pub fn summary(app: &AppHandle) -> String {
             shortcuts.keep_open.label,
             shortcuts.close_overlay.label
         ),
-        format!("Notepad shortcut: {}", shortcut_code(&shortcuts.notepad)),
-        format!("Advanced Crafting shortcut: {}", shortcut_code(&shortcuts.advanced_crafting)),
         format!("Advanced Trading shortcut: {}", shortcut_code(&shortcuts.advanced_trading)),
         format!(
             "Overlay: scale {:.2}, position {}",
             s.overlay.scale,
             if s.overlay.position.is_some() { "saved" } else { "default" }
         ),
-        format!("Default currencies: {}", s.default_currencies.join(", ")),
-        format!("Update check: {}", if s.check_updates { "daily" } else { "off" }),
-        format!("Supporter: {}", if supporter::is_supporter(&s) { "yes" } else { "no" }),
         format!(
             "Shortcuts (codes): mod check = {}, stays open = {}, price check = {}, trade site = {}, keep open = {}, close = {}, show window = {}",
             shortcut_code(&shortcuts.mod_check),
@@ -99,10 +94,7 @@ pub fn summary(app: &AppHandle) -> String {
                 ("keep open", &alt.keep_open),
                 ("close", &alt.close_overlay),
                 ("show window", &alt.show_window),
-                ("notepad", &alt.notepad),
-                ("advanced crafting", &alt.advanced_crafting),
                 ("advanced trading", &alt.advanced_trading),
-                ("hideout", &alt.hideout),
             ]
             .iter()
             .filter(|(_, b)| b.is_set())
@@ -110,15 +102,6 @@ pub fn summary(app: &AppHandle) -> String {
             .collect();
             format!("Alternate shortcuts: {}", if set.is_empty() { "none".into() } else { set.join(", ") })
         },
-        // Not whether a login is saved, nor the login.
-        format!("Travel to a seller's hideout (at the user's own risk, opt-in): {}", if crate::trade_session::on(app) { "ON" } else { "off" }),
-        format!(
-            "Chat commands (opt-in): {}{}",
-            if s.chat_commands { "ON" } else { "off" },
-            if s.chat_commands { format!(", /hideout = {}", shortcut_code(&shortcuts.hideout)) } else { String::new() }
-        ),
-        format!("Send /played button (opt-in): {}", if s.played_command { "ON" } else { "off" }),
-        format!("Language: {}", s.language),
     ]
     .join("\n")
 }

@@ -7,8 +7,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { applyChanges, getSettings, saveSettings, type Changes, type FrameSpot, type ListingLook, type ScoreLevel, type Settings } from "../settings";
 import { modData, readItem } from "../mod-data";
-import { frenchModText } from "../item/french";
-import { activeProfile, withProfile } from "../item/map-check";
+import { activeProfile, withProfile } from "../profiles";
 import { DEFAULT_SKIP, NO_RULES, UNIQUE_TYPE, itemVerdict, scoreSkipped, scoreTypes, listingLook, verdictColor, rangeLabel, ruleClasses, ruleFamilies, withRule, type ItemRules, type RuleMode, type RuleRanges } from "../item/item-rules";
 import TierMarks from "./TierMarks.vue";
 import { readable } from "../readable-color";
@@ -29,7 +28,7 @@ const profile = computed(() => activeProfile(check.value));
 const rules = computed<ItemRules>(() => profile.value.items ?? NO_RULES);
 const classes = computed(() => ruleClasses(modData));
 const families = computed(() => ruleFamilies(modData));
-const shown = (text: string) => (language.value === "fr" ? frenchModText(text, modData.fr) : text);
+const shown = (text: string) => text;
 
 const MODES: { id: RuleMode; label: string; help: string }[] = [
   { id: "global", label: "Global", help: "One rule per modifier, for every item." },

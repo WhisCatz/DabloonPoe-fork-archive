@@ -1,7 +1,9 @@
 // Shared by the price check and the market view: how a trade listing's price reads.
-import { CDN, CURRENCIES as CRAFT_CURRENCIES } from "./currency";
 import { modData } from "../mod-data";
 import { t } from "../i18n";
+
+/** Currency icons from the official CDN (as listed by the trade site's static data). */
+export const CDN = "https://web.poecdn.com/gen/image/";
 
 const CURRENCIES: Record<string, string> = {
   divine: "Divine", exalted: "Exalted", chaos: "Chaos", annul: "Annul", regal: "Regal", alch: "Alch", aug: "Aug",
@@ -9,15 +11,18 @@ const CURRENCIES: Record<string, string> = {
   "perfect-exalted": "Perfect Exalted", "greater-chaos": "Greater Chaos", "perfect-chaos": "Perfect Chaos",
 };
 export const currencyName = (id: string) => CURRENCIES[id] ?? id;
-/** Full game names, for the icons of currencies the crafting list doesn't have. */
+/** Full game names, for looking up icons in modData.icons. */
 const FULL_NAMES: Record<string, string> = {
+  divine: "Divine Orb", exalted: "Exalted Orb", chaos: "Chaos Orb", annul: "Orb of Annulment",
+  regal: "Regal Orb", alch: "Orb of Alchemy", aug: "Orb of Augmentation", transmute: "Orb of Transmutation",
+  vaal: "Vaal Orb", chance: "Orb of Chance", mirror: "Mirror of Kalandra",
   "greater-exalted": "Greater Exalted Orb", "perfect-exalted": "Perfect Exalted Orb",
-  "greater-chaos": "Greater Chaos Orb", "perfect-chaos": "Perfect Chaos Orb", mirror: "Mirror of Kalandra",
+  "greater-chaos": "Greater Chaos Orb", "perfect-chaos": "Perfect Chaos Orb",
 };
-/** The same icons as the currencies to craft with (official CDN). */
+/** Currency icon from the official CDN. */
 export const currencyIcon = (id: string): string | undefined => {
   const icon = modData.icons?.[FULL_NAMES[id] ?? ""];
-  return CRAFT_CURRENCIES.find((c) => c.id === id)?.icon ?? (icon && CDN + icon);
+  return icon ? CDN + icon : undefined;
 };
 /** "3 min", "5 h", "2 d": how long ago the item was listed. */
 export function age(iso: string) {

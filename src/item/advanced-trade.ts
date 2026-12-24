@@ -11,7 +11,7 @@ import {
   type Picks, type TradeOptions, type TradeRows,
 } from "./trade";
 import { exchangeSearchUrl, payingWith } from "./market";
-import { CDN } from "./currency";
+import { CDN } from "./listing";
 
 /** Marks a text the view translates with t(), for the translation tests. */
 const say = (text: string) => text;

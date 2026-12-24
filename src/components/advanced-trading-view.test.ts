@@ -191,54 +191,6 @@ it("opens filled from the item, keeps the edits, restarts from the item and clea
   again.close();
 });
 
-it("the bulk exchange opens on a copied currency, with every option of the site", async () => {
-  const { root, problems, close } = open(currency);
-  expect(button(root, "tab-exchange").props["aria-pressed"]).toBe(true);
-  await enter(root.all("input", "minimum")[0]!, "5");
-  await enter(root.all("input", "account")[0]!, "Name#1");
-  await (root.all("input", "fulfillable")[0]!.props.onChange as () => void)();
-  await (root.all("input", "collapse")[0]!.props.onChange as () => void)();
-  await enter(root.all("select", "status")[0]!, "any");
-  const want = root.all("section", "want")[0]!;
-  await enter(want.all("input")[0]!, "mirror of");
-  await click(want.all("button", "pick")[0]!);
-  await click(button(root, "primary"));
-  await flush();
-  expect(sent("trade_exchange")[0].query.query).toEqual({ status: { option: "any" }, have: ["exalted", "chaos"], want: ["divine", "mirror"], minimum: 5, fulfillable: true, account: "Name#1", collapse: true });
-  expect(root.all("table", "offers")[0]!.text).toContain("Divine Orb");
-  expect((await siteQuery(root)).exchange.minimum).toBe(5);
-  expect(problems).toEqual([]);
-  close();
-});
-
-it("offers are sorted again when prices arrive after them, in any currency with a known price", async () => {
-  const { prices } = await import("../prices");
-  const offer = (id: string, currency: string, amount: number) => ({ id, listing: { account: { name: `${id}#1` }, offers: [{ exchange: { currency, amount }, item: { currency: "divine", amount: 1, stock: 9 } }] } });
-  calls.invoke.mockImplementation(async (command: string) => (command === "trade_exchange" ? { total: 2, result: { a: offer("Dear", "annul", 1), b: offer("Cheap", "exalted", 5) } } : []));
-  const { root, close } = open(currency);
-  await click(button(root, "clear"));
-  const pick = async (list: string, name: string) => {
-    const box = root.all("section", list)[0]!;
-    await enter(box.all("input")[0]!, name);
-    await click(box.all("button", "pick")[0]!);
-  };
-  await pick("want", "divine orb");
-  await click(button(root, "primary"));
-  await flush();
-  const order = () => { const { text } = root.all("table", "offers")[0]!; return text.indexOf("Cheap") < text.indexOf("Dear"); };
-  prices.snapshot = { league: "Other", fetchedAt: 1, values: { "Orb of Annulment": 0.1 }, units: { exalted: 0.01 } };
-  await flush();
-  const other = order();
-  prices.snapshot = { league: "Standard", fetchedAt: 1, values: { "Orb of Annulment": 0.1 }, units: { exalted: 0.01 } };
-  await flush();
-  expect([other, order()]).toEqual([false, true]);
-  prices.snapshot = { league: "Standard", fetchedAt: 1, values: { "Orb of Annulment": 0.001 }, units: { exalted: 0.01 } };
-  await flush();
-  expect(order()).toBe(false);
-  prices.snapshot = null;
-  close();
-});
-
 it("names are found without an item: a unique, then any item again", async () => {
   const { root, close } = open();
   await fresh(root);

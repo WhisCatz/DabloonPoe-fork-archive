@@ -1,17 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The LazyPoe2 window: options, help, updates. The only one that updates, restarts, starts with Windows, exports, imports, turns travel to hideout on or off, and changes the trade-site login or the donor code.",
+  "description": "The DabloonPoe window: options, help, item tester.",
   "windows": [
     "main"
   ],
   "permissions": [
-    "allow-wealth-capture",
-    "allow-played-answers",
-    "allow-send-played",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
-    "core:event:allow-emit",
     "core:app:allow-version",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",
@@ -22,9 +18,6 @@
     "core:window:allow-set-focus",
     "core:window:allow-set-always-on-top",
     "core:window:allow-close",
-    "updater:allow-check",
-    "updater:allow-download-and-install",
-    "process:allow-restart",
     "autostart:allow-enable",
     "autostart:allow-disable",
     "autostart:allow-is-enabled",
@@ -32,28 +25,16 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://github.com/andyanthoine/LazyPoe2"
+          "url": "https://github.com/WhisCatz/LazyPoe-Whiskers"
         },
         {
-          "url": "https://github.com/andyanthoine/LazyPoe2/*"
-        },
-        {
-          "url": "https://discord.gg/*"
-        },
-        {
-          "url": "https://www.reddit.com/r/LazyPoe2/"
-        },
-        {
-          "url": "https://paypal.me/*"
+          "url": "https://github.com/WhisCatz/LazyPoe-Whiskers/*"
         },
         {
           "url": "https://www.pathofexile.com/*"
         },
         {
           "url": "https://poe.ninja/*"
-        },
-        {
-          "url": "https://poe.re"
         }
       ]
     },
@@ -61,24 +42,14 @@
     "allow-log-message",
     "allow-get-settings",
     "allow-save-settings",
-    "allow-supporter-status",
     "allow-debug-status",
     "allow-debug-line",
     "allow-price-leagues",
     "allow-price-overview",
-    "allow-trade-exchange",
-    "allow-trade-travel",
-    "allow-travel-status",
-    "allow-travel-turn-on",
-    "allow-travel-turn-off",
-    "allow-travel-sign-in",
-    "allow-travel-sign-out",
-    "allow-hide-overlay",
     "allow-back-to-overlay",
     "allow-diagnostic-info",
     "allow-open-log",
     "allow-take-pending-crash",
-    "allow-unlock-supporter",
     "allow-export-settings",
     "allow-import-pick",
     "allow-import-apply",

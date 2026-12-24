@@ -1,5 +1,4 @@
 mod backup;
-mod chat_command;
 mod crash;
 mod game_exit;
 mod debug;
@@ -12,17 +11,12 @@ mod log;
 mod ocr;
 mod overlay;
 mod overlay_watch;
-mod note_overlay;
-mod played;
 mod prices;
 mod saved;
 mod settings;
-mod supporter;
 mod trade;
-mod trade_session;
 mod tray;
 mod win;
-mod wealth;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter};
@@ -34,7 +28,7 @@ use tauri_plugin_global_shortcut::ShortcutState;
 enum ItemCopyEvent {
     /// trade: "panel" (price check in the overlay) or "site" (search opened in the browser).
     Copied { text: String, trade: Option<&'static str>, window: String },
-    /// trade: "craft" or "advanced" when that view was asked for: the overlay says what to do, or opens it empty.
+    /// trade: "advanced" when that view was asked for: the overlay says what to do, or opens it empty.
     Failed { error: String, trade: Option<&'static str>, window: String },
 }
 
@@ -82,8 +76,6 @@ pub enum Trade {
     Site,
     /// Not a trade: the item compared with the user's saved gear.
     Compare,
-    /// Not a trade: Advanced Crafting, a simulation in the overlay.
-    Craft,
     /// Advanced Trading in the overlay: every filter of the trade site; no search is sent by itself.
     Advanced,
 }
@@ -93,7 +85,6 @@ pub fn on_mod_check(app: &AppHandle, sticky: bool, trade: Trade) {
         Trade::Panel => " (price check)",
         Trade::Site => " (trade site)",
         Trade::Compare => " (compare)",
-        Trade::Craft => " (advanced crafting)",
         Trade::Advanced => " (advanced trading)",
         Trade::No if sticky => " (stays open)",
         Trade::No => "",
@@ -136,7 +127,7 @@ pub fn on_mod_check(app: &AppHandle, sticky: bool, trade: Trade) {
     let current = settings::current(app);
     let shortcut_keys: Vec<u16> = [current.shortcuts, current.alt_shortcuts]
         .iter()
-        .flat_map(|s| [&s.mod_check, &s.mod_check_sticky, &s.trade_search, &s.trade_site, &s.compare, &s.advanced_crafting, &s.advanced_trading])
+        .flat_map(|s| [&s.mod_check, &s.mod_check_sticky, &s.trade_search, &s.trade_site, &s.compare, &s.advanced_trading])
         .filter(|b| b.is_set() && !b.is_mouse())
         .filter_map(|b| u16::try_from(b.vk).ok())
         .collect();
@@ -155,7 +146,6 @@ pub fn on_mod_check(app: &AppHandle, sticky: bool, trade: Trade) {
             Trade::Panel => Some("panel"),
             Trade::Site => Some("site"),
             Trade::Compare => Some("compare"),
-            Trade::Craft => Some("craft"),
             Trade::Advanced => Some("advanced"),
         };
         let event = match copied {
@@ -168,7 +158,7 @@ pub fn on_mod_check(app: &AppHandle, sticky: bool, trade: Trade) {
             Err(error) => {
                 debug::line(format!("[copy] failed: {error}"));
                 log::line(format!("Mod check: {error}"));
-                ItemCopyEvent::Failed { error, trade: shown.filter(|_| matches!(trade, Trade::Craft | Trade::Advanced)), window: overlay::current_label(&app) }
+                ItemCopyEvent::Failed { error, trade: shown.filter(|_| matches!(trade, Trade::Advanced)), window: overlay::current_label(&app) }
             }
         };
         let _ = app.emit("item-copy", event);
@@ -202,15 +192,6 @@ struct ScreenReadEvent {
     window: String,
     /// Read again by itself (the page under the price labels changed), not by the key.
     auto: bool,
-}
-
-/// The image of a screen read, before its text: the stash part of it waits in `screen_read_stash`,
-/// for the Currency tab (it has counts and pictures, no name to read).
-#[derive(Clone, serde::Serialize)]
-struct ScreenStashEvent {
-    session: u64,
-    window: String,
-    stash: wealth::Stash,
 }
 
 /// The list under the price labels changed (a new stash page; Options → Experimental, "read
@@ -265,11 +246,6 @@ fn screen_read(app: &AppHandle) {
         // Small game text reads better enlarged: twice up to 1600 px high.
         let scale = if game.height <= 1600 { 2 } else { 1 };
         let read = image.and_then(|image| {
-            if labels::session_current(session)
-                && let Some(stash) = wealth::keep_stash(session, &image, (game.left, game.top))
-            {
-                let _ = app.emit("screen-stash", ScreenStashEvent { session, window: overlay::current_label(&app), stash });
-            }
             ocr::read_both(&image, "en", scale, (game.left, game.top))
         });
         drop(busy);
@@ -308,23 +284,12 @@ pub fn run() {
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .on_window_event(tray::on_window_event)
         .manage(overlay::OverlayState::default())
         .manage(settings::SettingsState::default())
         .manage(hotkeys::Registered::default())
         .invoke_handler(tauri::generate_handler![
-            note_overlay::read_note,
-            note_overlay::move_note,
-            note_overlay::resize_note,
-            note_overlay::hide_note,
-            note_overlay::edit_note,
-            wealth::wealth_capture,
-            wealth::screen_read_stash,
-            played::played_answers,
-            played::send_played,
             overlay::show_overlay,
             overlay::hide_overlay,
             overlay::overlay_max_height,
@@ -337,14 +302,7 @@ pub fn run() {
             labels::read_region,
             labels::region_signature,
             trade::trade_search,
-            trade::trade_exchange,
             trade::trade_fetch,
-            trade::trade_travel,
-            trade_session::travel_status,
-            trade_session::travel_turn_on,
-            trade_session::travel_turn_off,
-            trade_session::travel_sign_in,
-            trade_session::travel_sign_out,
             prices::price_leagues,
             prices::price_overview,
             tray::open_options,
@@ -373,19 +331,15 @@ pub fn run() {
             debug::debug_line,
             debug::debug_report,
             debug::open_debug_report,
-            supporter::supporter_status,
-            supporter::unlock_supporter,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
             log::init(&handle);
-            log::line(format!("LazyPoe2 {} started.", handle.package_info().version));
+            log::line(format!("DabloonPoe {} started.", handle.package_info().version));
             crash::install(&handle);
-            trade_session::delete_unused_logins(&handle);
             tray::create(app)?;
             // Loaded here unless a window already asked for them (see SettingsState).
             settings::current(&handle);
-            note_overlay::start(handle.clone());
             hotkeys::start_mouse_hook(handle.clone());
             hot_corner::start(handle.clone());
             let watch = handle.clone();

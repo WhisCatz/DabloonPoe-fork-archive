@@ -2,9 +2,8 @@
 // its defences or weapon DPS), pre-ticked by tier, and the official trade site search they make.
 // Here only the search is built: TradePanel.vue sends it (trade_search), or opens it in the browser.
 
-import skillsFr from "../data/granted-skills-fr.json";
 import tradeData from "../data/trade-data.json";
-import { classLabel, statKey } from "./french";
+import { classLabel, statKey } from "./stat-key";
 import { readInstilled } from "./instilling";
 import { grantedSkill, type Defences, type ParsedItem } from "./parser";
 import { findBaseName, isRelic, type ModData, type TradeStatIds } from "./possible-mods";
@@ -400,7 +399,7 @@ function englishStat(line: string, data: ModData): string {
   const bare = line
     .replace(/\s*[—–-]\s*(?:Unscalable Value|Valeur non modulable)$/i, "")
     .replace(/\s*\((?:implicit|implicite|rune|enchant|crafted|fractured|desecrated|augmented)\)$/i, "");
-  return data.es?.toEnglish[statKey(bare)] ?? data.fr?.toEnglish[statKey(bare)] ?? statKey(bare);
+  return statKey(bare);
 }
 
 /** The elemental hits an item's lines add ("Adds 9 to 15 Fire Damage"), summed by element. */
@@ -451,14 +450,12 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
     const group: RowGroup | undefined =
       mod.kind === "implicit" ? "implicit" : mod.kind === "prefix" || mod.kind === "suffix" || mod.kind === "unique" ? mod.kind : undefined;
     if (!group) return;
-    const joined = mod.lines.join(" ");
-    const modLines = data.es?.toEnglish[statKey(joined)] || data.fr?.toEnglish[statKey(joined)] ? [joined] : mod.lines;
-    modLines.forEach((line, l) => {
+    mod.lines.forEach((line, l) => {
       // "(implicit)", "(rune)"…, and " — Unscalable Value" (a unique's fixed line): added by the game.
       const bare = line
         .replace(/\s*[—–-]\s*(?:Unscalable Value|Valeur non modulable)$/i, "")
         .replace(/\s*\((?:implicit|implicite|rune|enchant|crafted|fractured|desecrated|augmented)\)$/i, "");
-      const english = data.es?.toEnglish[statKey(bare)] ?? data.fr?.toEnglish[statKey(bare)] ?? statKey(bare).replace(/\u2019/g, "'");
+      const english = statKey(bare).replace(/\u2019/g, "'");
       const { id, sign, alts } = relic ? relicStatId(english, data) : statId(english, /^allocates /.test(english) ? "explicit" : group === "implicit" ? "implicit" : "explicit", localStat(english), data);
       const { value, range } = lineValue(line);
       if (!id) unknown.push(line);
@@ -479,8 +476,7 @@ export function tradeRows(item: ParsedItem, data: ModData): TradeRows {
   // Keys: the line's place in its own list (compare-effects.ts finds the lines again with them).
   const extra = (prefix: string, group: "skill" | "rune" | "enchant", list: string[] | undefined, kind: "explicit" | "rune" | "enchant") =>
     (list ?? []).forEach((line, l) => {
-      const skill = group === "skill" && item.language === "fr" ? skillsFr.skills[grantedSkill(line)?.name.toLowerCase().replace(/’/g, "'") as keyof typeof skillsFr.skills] : undefined;
-      const english = skill ? `grants skill: level # ${skill.toLowerCase()}` : data.es?.toEnglish[statKey(line)] ?? data.fr?.toEnglish[statKey(line)] ?? statKey(line).replace(/’/g, "'");
+      const english = statKey(line).replace(/’/g, "'");
       const { id, sign, alts } = kind === "enchant" ? enchantId(line, english, localStat(english)) : relic ? relicStatId(english, data) : statId(english, kind, localStat(english), data);
       const { value, range } = lineValue(line);
       if (!id) return unknown.push(line);

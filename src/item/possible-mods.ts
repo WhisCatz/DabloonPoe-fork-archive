@@ -1,4 +1,3 @@
-import type { FrenchData } from "./french";
 // Works out which modifiers can still roll in an item's free affix slots,
 // using the crafting rules: base tags, item level and mod groups.
 
@@ -85,9 +84,6 @@ export interface ModData {
   omens: Record<string, string>;
   /** Item name -> icon path on the official CDN (after /gen/image/). */
   icons: Record<string, string>;
-  /** French texts (French game client and interface). */
-  fr?: FrenchData;
-  es?: FrenchData;
   /** Real spawn weights, from poe2db (RePoE only has 0/1). */
   weights?: ModWeights;
   /** Stat key -> the official trade site's stat ids, for "Search on the trade site" (see trade.ts). */

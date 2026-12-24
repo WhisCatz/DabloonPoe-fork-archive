@@ -6,15 +6,12 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import AppIcon from "./AppIcon.vue";
 import { tierClass } from "../glass";
 import { readable } from "../readable-color";
-import TravelButton from "./TravelButton.vue";
-import TravelInfo from "./TravelInfo.vue";
 import { t } from "../i18n";
 import { hasScores, listingLinePoints, listingScore, verdict, type ItemRules } from "../item/item-rules";
 import { age, currencyIcon, currencyName } from "../item/listing";
 import type { ListingItem } from "../item/listing-item";
 import { sellerQuery, shownAmount, type Listing } from "../item/trade-listing";
 import { tradeUrl } from "../item/trade";
-import { travelState, watchTravel } from "../travel";
 
 const props = defineProps<{
   listings: Listing[];
@@ -28,7 +25,6 @@ const props = defineProps<{
   scoreLevels?: { min: number | null; max?: number | null; label: string; color?: string; listing?: string }[];
 }>();
 const emit = defineEmits<{ layout: []; error: [text: string] }>();
-watchTravel();
 
 /** A listing's gear score (undefined: no points apply, or the score is off). */
 const scoreOf = (l: { item?: ListingItem }) => (props.rules && l.item ? listingScore(l.item.sections, props.itemClass ?? "", props.rules) : undefined);
@@ -88,7 +84,6 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
         >
           <AppIcon name="eye" style="width:13px;height:13px" />
         </button>
-        <TravelButton v-if="l.instant" :ticket="l.hideoutToken" @layout="emit('layout')" @error="(text) => emit('error', text)" />
         <button
           :title="t('Open on the trade site, to see the item or travel to the seller\'s hideout')"
           @click="openListing(l)"
@@ -121,11 +116,6 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
     </tr>
     </template>
   </table>
-  <!-- Its risk and its explanation, wherever the button is. -->
-  <template v-if="travelState.on && listings.some((l) => l.instant)">
-    <p class="note-bad risk">⚠ {{ t("The house button travels to the seller's hideout: at your own risk.") }}</p>
-    <TravelInfo @layout="emit('layout')" />
-  </template>
 </template>
 
 <style scoped>

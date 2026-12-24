@@ -4,7 +4,7 @@
 // tier in no range is not coloured.
 // Rules are global, global with exceptions by item type, or by item type only (the user's choice).
 
-import { classLabel } from "./french";
+import { classLabel } from "./stat-key";
 import { t } from "../i18n";
 import { canSpawn, findBaseName, isRelic, type ModData, type ModDef } from "./possible-mods";
 import type { ParsedItem } from "./parser";

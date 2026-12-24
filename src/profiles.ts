@@ -1,9 +1,20 @@
-// Build profiles (Options → Build profiles): used by the map check and the item check. Stored in
-// the map check settings, where they were first added.
+// Build profiles (Options → Build profiles): used by the item check. Stored in
+// the mapCheck settings object for backwards compatibility with existing settings.json files.
 
-import { activeProfile, withProfile } from "./item/map-check";
 import { NO_RULES, type ItemRules } from "./item/item-rules";
-import { getSettings, saveSettings, type Settings } from "./settings";
+import { getSettings, saveSettings, type MapCheck, type MapProfile, type Settings } from "./settings";
+
+/** The profile in use (the first when the index is out of range). */
+export function activeProfile(check: MapCheck): MapProfile {
+  return check.profiles[check.active] ?? check.profiles[0] ?? { name: "Default", brick: [], danger: [], wanted: [] };
+}
+
+/** The settings with the active profile replaced. */
+export function withProfile(check: MapCheck, profile: MapProfile): MapCheck {
+  const profiles = check.profiles.length ? [...check.profiles] : [profile];
+  profiles[Math.min(check.active, profiles.length - 1)] = profile;
+  return { ...check, profiles };
+}
 
 /** The active profile's item rules, or undefined when the item check is off. */
 export function profileRules(settings: Settings | null | undefined): ItemRules | undefined {

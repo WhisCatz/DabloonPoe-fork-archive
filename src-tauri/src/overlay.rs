@@ -128,7 +128,7 @@ fn prepare_spare(app: &AppHandle) {
     // Not on the command's thread: building a window there can deadlock on Windows.
     std::thread::spawn(move || {
         let built = WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("index.html?view=overlay".into()))
-            .title("LazyPoe2 Overlay")
+            .title("DabloonPoe Overlay")
             .inner_size(460.0, 600.0)
             .min_inner_size(280.0, 120.0)
             .visible(false)
@@ -522,8 +522,8 @@ fn watch_cursor(app: AppHandle, generation: u64, anchor: Anchor, scale: f64, bef
             if anchor.trade {
                 vec![if anchor.sticky { &shortcuts.trade_search } else { &shortcuts.trade_site }]
             } else if anchor.sticky {
-                // The compare, Advanced Crafting and Advanced Trading keys open a sticky overlay too: any may be held.
-                vec![&shortcuts.mod_check_sticky, &shortcuts.compare, &shortcuts.advanced_crafting, &shortcuts.advanced_trading]
+                // The compare and Advanced Trading keys open a sticky overlay too: any may be held.
+                vec![&shortcuts.mod_check_sticky, &shortcuts.compare, &shortcuts.advanced_trading]
             } else {
                 vec![&shortcuts.mod_check]
             }

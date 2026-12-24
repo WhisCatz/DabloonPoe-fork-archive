@@ -1,24 +1,20 @@
 <script lang="ts">
 import type { ParsedItem as Item } from "../item/parser";
-import type { AdvancedSearch as Search, ExchangeSearch as Exchange, ItemHints } from "../item/advanced-trade";
+import type { AdvancedSearch as Search, ItemHints } from "../item/advanced-trade";
 import type { Listing as Row } from "../item/trade-listing";
-import type { Offer as ExchangeOffer } from "../item/market";
 
 interface Session {
-  tab: "items" | "exchange";
   search: Search;
-  exchange: Exchange;
   /** The league chosen here; "": the one of the options. */
   league: string;
   hints: ItemHints;
   /** The form as it opened: nothing is lost while it is still that. */
-  initial: { search: string; exchange: string };
+  initial: { search: string };
   /** The name of the saved trade opened in it. */
   saved: string;
   /** The price check's search it started from, to tell when that one changed since. */
   origin: string;
   results: { id: string; total: number; ids: string[]; fetched: number; own: number; listings: Row[]; query: string; league: string } | null;
-  offers: { total: number; list: ExchangeOffer[]; shown: number; query: string; league: string } | null;
 }
 /** The search of each item (found again when it is copied again), and the one without an item, kept while the overlay shows something else. */
 const SESSIONS = new WeakMap<Item, Session>();
@@ -26,9 +22,9 @@ let blank: Session | undefined;
 </script>
 
 <script setup lang="ts">
-// Advanced Trading: the official trade site's search form, with every filter it offers, and its
-// bulk exchange. A search is sent only when the user presses Search (or Load more), never by
-// itself; the trade site's own page opens with the same filters.
+// Advanced Trading: the official trade site's item search form, with every filter it offers.
+// A search is sent only when the user presses Search (or Load more), never by itself;
+// the trade site's own page opens with the same filters.
 import { computed, nextTick, onUnmounted, reactive, ref, watch } from "vue";
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
@@ -36,9 +32,7 @@ import AppIcon from "./AppIcon.vue";
 /** The pane of a modifier's row, by its kind on the trade site. */
 const KINDS: Record<string, string> = { Implicit: "implicit", Enchant: "implicit", Augment: "implicit", Rune: "implicit", Fractured: "defence", Desecrated: "suffix", Pseudo: "plain", Skill: "plain" };
 import StatPicker from "./StatPicker.vue";
-import ExchangePicker from "./ExchangePicker.vue";
 import TradeListings from "./TradeListings.vue";
-import ExchangeOffers from "./ExchangeOffers.vue";
 import SavedList from "./SavedList.vue";
 import { modData } from "../mod-data";
 import { t } from "../i18n";
@@ -48,7 +42,7 @@ import { loadLeagues, prices } from "../prices";
 import type { ParsedItem } from "../item/parser";
 import type { ItemRules } from "../item/item-rules";
 import { SALE_TYPES, type TradeOptions } from "../item/trade";
-import { exchangeOffers, exchangeRates, marketName, payingWith, sortOffers } from "../item/market";
+import { marketName } from "../item/market";
 import { errorText } from "../item/listing";
 import { instantBuyoutFromSearch } from "../item/listing-sale-type";
 import { isOwnAccount, toListing } from "../item/trade-listing";
@@ -56,7 +50,7 @@ import { latestSearch } from "../item/latest-search";
 import { workOf } from "../item/item-work";
 import { aboutTrade, openTrade, packTrade, tradeLabel, type SavedEntry, type TradeForm } from "../item/saved-work";
 import {
-  activeFilters, buildExchangeQuery, buildQuery, checkSort, emptyExchange, emptySearch, exchangeName, exchangeSiteUrl, filterMatches, findNames,
+  activeFilters, buildQuery, checkSort, emptyExchange, emptySearch, filterMatches, findNames,
   findStats, GROUP_TYPES, isWeighted, needsLogin, newGroup, SECTIONS, setFilter, siteUrl, sortChoices, startFromItem, statGroupName, STATUSES, statText,
   type FilterValue, type ItemStart, type NameChoice, type StatGroup, type StatGroupType, type TradeFilterDef, type TradeFilterGroup,
 } from "../item/advanced-trade";
@@ -114,12 +108,9 @@ function openSession(): Session {
   const origin = props.start ? JSON.stringify(props.start.search) : "";
   if (known && (!origin || origin === known.origin)) return known;
   const start = itemStart();
-  const wanted = market.value && modData.exchange?.[market.value];
-  const exchange = emptyExchange(saleType());
-  if (wanted) Object.assign(exchange, { want: [wanted], have: exchange.have.filter((x) => x !== wanted) });
   // A copy: the price check keeps its own.
   const session: Session = reactive({
-    tab: wanted ? "exchange" : "items", search: copy(start.search), exchange, league: "", hints: start.hints, origin, initial: { search: JSON.stringify(start.search), exchange: JSON.stringify(exchange) }, saved: "", results: null, offers: null,
+    search: copy(start.search), league: "", hints: start.hints, origin, initial: { search: JSON.stringify(start.search) }, saved: "", results: null,
   });
   if (props.item) SESSIONS.set(workOf(props.item), session);
   else blank = session;
@@ -127,7 +118,6 @@ function openSession(): Session {
 }
 const session = ref<Session>(openSession());
 const search = computed(() => session.value.search);
-const exchange = computed(() => session.value.exchange);
 
 const active = computed(() => activeFilters(search.value));
 const countIn = (section: string) => Object.keys(search.value.filters[section] ?? {}).length;
@@ -152,22 +142,14 @@ function reset(fromItem: boolean) {
   session.value.saved = "";
   opened.value = startOpen();
 }
-function resetExchange() {
-  forget();
-  session.value.exchange = emptyExchange(saleType());
-  session.value.initial.exchange = JSON.stringify(session.value.exchange);
-  session.value.offers = null;
-  session.value.saved = "";
-}
 
 // --- Saved trades --------------------------------------------------------------------------------
-const form = (): TradeForm => ({ tab: session.value.tab, search: search.value, exchange: exchange.value, league: session.value.league });
+const form = (): TradeForm => ({ tab: "items", search: search.value, exchange: emptyExchange(saleType()), league: session.value.league });
 const about = computed(() => aboutTrade(form()));
-const suggested = computed(() => tradeLabel(form()) || t(session.value.tab === "exchange" ? "Bulk exchange" : "Item search"));
+const suggested = computed(() => tradeLabel(form()) || t("Item search"));
 function work(): string {
-  const [now, bulk] = [JSON.stringify(search.value), JSON.stringify(exchange.value)];
-  const { initial } = session.value;
-  return now === initial.search && bulk === initial.exchange ? "" : now + bulk + session.value.league;
+  const now = JSON.stringify(search.value);
+  return now === session.value.initial.search ? "" : now + session.value.league;
 }
 /** Fills the form, and searches nothing. */
 async function openSaved(entry: SavedEntry) {
@@ -175,7 +157,7 @@ async function openSaved(entry: SavedEntry) {
   if (!read) return null;
   forget();
   finder.value = "";
-  Object.assign(session.value, read.form, { results: null, offers: null, saved: entry.name });
+  Object.assign(session.value, { search: read.form.search, league: read.form.league, results: null, saved: entry.name });
   opened.value = startOpen();
   return [
     ...read.problems,
@@ -327,54 +309,11 @@ async function showResults() {
   if (!error.value) shownResults.value?.scrollIntoView?.({ block: "nearest" });
 }
 
-// --- Bulk exchange -----------------------------------------------------------------------------
-const OFFERS_SHOWN = 20;
-const staleOffers = computed(() => !!session.value.offers && (session.value.offers.query !== JSON.stringify(buildExchangeQuery(exchange.value)) || session.value.offers.league !== league.value));
-/** Several items wanted: each one's offers together, cheapest first; sorted again when prices arrive after them. */
-const sortedOffers = computed(() => {
-  const o = session.value.offers;
-  if (!o) return [];
-  const rates = exchangeRates(prices.snapshot, o.league, modData);
-  return [...new Set(o.list.map((x) => x.item))].flatMap((id) => sortOffers(o.list.filter((x) => x.item === id), rates));
-});
-/** The one item wanted, also chosen to pay with: left out of the search. */
-const leftOut = computed(() => exchange.value.have.length !== payingWith(exchange.value.have, exchange.value.want).length);
-/** Nothing else to pay with: an empty list would ask for any currency. */
-function selfPaid(): boolean {
-  if (!leftOut.value || exchange.value.have.length > 1) return false;
-  error.value = t("An item can't pay for itself: choose another currency under What I have, or none for any currency.");
-  return true;
-}
-async function searchExchange() {
-  if (noLeague()) return;
-  if (!exchange.value.want.length) {
-    error.value = t("Choose at least one item under What I want.");
-    return layout();
-  }
-  if (selfPaid()) return layout();
-  const own = session.value;
-  const sent = buildExchangeQuery(exchange.value);
-  const where = league.value;
-  await run(
-    () => invoke<{ total?: number; result?: Record<string, unknown> }>("trade_exchange", { league: where, query: sent }),
-    async (answer) => {
-      const list = exchangeOffers(answer).filter((o) => !!sent.query.account || !isOwnAccount(o.account, props.options?.account));
-      own.offers = {
-        total: answer.total ?? 0, list, shown: OFFERS_SHOWN,
-        query: JSON.stringify(sent), league: where,
-      };
-    },
-    state,
-  );
-  showResults();
-}
-const openExchangeSite = () => { if (!noLeague() && !selfPaid()) openUrl(exchangeSiteUrl(exchange.value, league.value)); };
-
 // The window follows the content when something folds, appears or goes away, not on each value typed.
 watch(
   () => [
-    session.value.tab, opened.value.length, sections.value.length, foundStats.value.found.length, active.value.length, search.value.off.length, names.value.found.length,
-    search.value.stats.map((g) => `${g.type}${g.rows.length}`).join(), session.value.results?.listings.length, session.value.offers?.shown, session.value.offers?.list.length,
+    opened.value.length, sections.value.length, foundStats.value.found.length, active.value.length, search.value.off.length, names.value.found.length,
+    search.value.stats.map((g) => `${g.type}${g.rows.length}`).join(), session.value.results?.listings.length,
   ].join("|"),
   layout,
 );
@@ -391,8 +330,6 @@ watch(
     <SavedList kind="trade" :suggested="suggested" :about="about" :pack="() => packTrade(form())" :work="work" :open="openSaved" @layout="layout" />
 
     <nav class="pane tabs">
-      <button type="button" class="tab-items" :class="{ active: session.tab === 'items' }" :aria-pressed="session.tab === 'items'" @click="session.tab = 'items'">{{ t("Item search") }}</button>
-      <button type="button" class="tab-exchange" :class="{ active: session.tab === 'exchange' }" :aria-pressed="session.tab === 'exchange'" @click="session.tab = 'exchange'">{{ t("Bulk exchange") }}</button>
       <label class="league">
         {{ t("League") }}
         <select :value="session.league" @change="session.league = typed($event)">
@@ -403,7 +340,7 @@ watch(
       </label>
     </nav>
 
-    <template v-if="session.tab === 'items'">
+    <template>
       <footer class="actions">
         <button type="button" class="primary" :disabled="loading" @click="searchItems">{{ loading ? t("Searching…") : t("Search") }}</button>
         <button type="button" class="site" :title="t('Opens the same search on the official trade site, in your browser')" @click="openSite">{{ t("Trade site") }} <AppIcon name="external-link" /></button>
@@ -535,41 +472,6 @@ watch(
               <span class="hint">{{ t("{shown} of the first {ids} loaded.", { shown: session.results.fetched, ids: session.results.ids.length }) }}</span>
             </div>
             <p v-else-if="session.results.total > session.results.ids.length" class="hint">{{ t("The trade site gives the first {n} listings of a search: narrow it to see others.", { n: session.results.ids.length }) }}</p>
-          </section>
-        </div>
-      </div>
-    </template>
-
-    <template v-else>
-      <footer class="actions">
-        <button type="button" class="primary" :disabled="loading" @click="searchExchange">{{ loading ? t("Searching…") : t("Search") }}</button>
-        <button type="button" class="site" :title="t('Opens the same search on the official trade site, in your browser')" @click="openExchangeSite">{{ t("Trade site") }} <AppIcon name="external-link" /></button>
-        <button type="button" class="clear" :title="t('Remove every filter')" @click="resetExchange">{{ t("Clear all") }}</button>
-        <button type="button" class="back" @click="emit('back')">{{ back }}</button>
-      </footer>
-      <p v-if="error" class="error note-bad" role="alert">{{ error }}</p>
-      <div class="columns">
-        <div class="filters">
-          <ExchangePicker class="want" :title="t('What I want')" :chosen="exchange.want" @change="(ids) => (exchange.want = ids)" @layout="layout" />
-          <ExchangePicker class="have" :title="t('What I have')" :chosen="exchange.have" @change="(ids) => (exchange.have = ids)" @layout="layout" />
-          <p v-if="!exchange.have.length" class="hint">{{ t("With nothing here, sellers asking for any currency are shown.") }}</p>
-          <p v-else-if="leftOut" class="hint">{{ t("{name} is what you want: it is left out of what you pay with.", { name: exchangeName(exchange.want[0]!) }) }}</p>
-        </div>
-        <div class="right">
-          <h3>{{ t("Exchange options") }}</h3>
-          <div class="grid">
-            <label class="filter wide"><span class="label">{{ t("Listing type") }}</span><select class="status" :value="exchange.status" @change="exchange.status = typed($event)"><option v-for="s in STATUSES" :key="s.id" :value="s.id">{{ t(s.text) }}</option></select></label>
-            <label class="filter wide"><span class="label">{{ t("Seller Account") }}</span><input type="text" class="text account" :value="exchange.account" :placeholder="t('Enter account name...')" @change="exchange.account = typed($event).trim()" /></label>
-            <label class="filter"><span class="label">{{ t("Minimum stock") }}</span><input type="number" min="0" class="minimum" :value="exchange.minimum" :placeholder="t('min')" @change="exchange.minimum = numberOf($event)" /></label>
-            <label class="check"><input type="checkbox" class="fulfillable" :checked="exchange.fulfillable" @change="exchange.fulfillable = !exchange.fulfillable" />{{ t("Only offers the seller has the stock for") }}</label>
-            <label class="check"><input type="checkbox" class="collapse" :checked="exchange.collapse" @change="exchange.collapse = !exchange.collapse" />{{ t("Collapse Listings by Account") }}</label>
-          </div>
-          <section v-if="session.offers" ref="shownResults" class="results">
-            <h3>{{ t("Offers") }}</h3>
-            <p class="total">{{ t("{n} sellers on the exchange", { n: session.offers.total.toLocaleString() }) }}<span v-if="staleOffers" class="stale"> · {{ t("the search changed: press Search again") }}</span></p>
-            <ExchangeOffers v-if="session.offers.list.length" :offers="sortedOffers.slice(0, session.offers.shown)" :item-name="exchangeName" @layout="layout" @error="(text) => (error = text)" />
-            <p v-else class="hint">{{ t("No seller matches: ask for less stock, or accept other currencies.") }}</p>
-            <button v-if="session.offers.shown < session.offers.list.length" type="button" class="load-more" @click="session.offers.shown += OFFERS_SHOWN">{{ t("Show more ({shown} of {total})", { shown: session.offers.shown, total: session.offers.list.length }) }}</button>
           </section>
         </div>
       </div>

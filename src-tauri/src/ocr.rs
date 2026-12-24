@@ -76,9 +76,9 @@ pub fn capture(area: Rect) -> Result<Image, String> {
     Ok(Image { width: w, height: h, pixels })
 }
 
-/// The OCR engine for the game's language ("en", "fr"), else for the user's languages.
-fn engine(language: &str) -> Result<OcrEngine, String> {
-    let tags: &[&str] = if language == "fr" { &["fr-FR", "fr"] } else { &["en-US", "en-GB", "en"] };
+/// The OCR engine for English, else for the user's languages.
+fn engine(_language: &str) -> Result<OcrEngine, String> {
+    let tags: &[&str] = &["en-US", "en-GB", "en"];
     for tag in tags {
         if let Ok(lang) = Language::CreateLanguage(&HSTRING::from(*tag))
             && OcrEngine::IsLanguageSupported(&lang).unwrap_or(false)

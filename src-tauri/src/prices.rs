@@ -12,7 +12,7 @@ const CATEGORIES: [&str; 15] = ["Currency", "Fragments", "Abyss", "UncutGems", "
 
 async fn get(url: reqwest::Url) -> Result<Value, String> {
     let client = reqwest::Client::builder()
-        .user_agent(concat!("LazyPoe2/", env!("CARGO_PKG_VERSION"), " (github.com/andyanthoine/LazyPoe2)"))
+        .user_agent(concat!("DabloonPoe/", env!("CARGO_PKG_VERSION"), " (github.com/WhisCatz/LazyPoe-Whiskers)"))
         .timeout(std::time::Duration::from_secs(15))
         .build()
         .map_err(|e| e.to_string())?;
