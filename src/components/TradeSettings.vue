@@ -103,7 +103,7 @@ onUnmounted(() => unlisten?.());
         <option :value="20">{{ t("The 20 cheapest") }}</option>
       </select>
     </div>
-    <p class="help">{{ t("Each price check is one search on the trade site, plus one request per 10 prices. The site limits how many it accepts: LazyPoe2 keeps within its limits and says when to wait. For more, open the search on the trade site.") }}</p>
+    <p class="help">{{ t("Each price check is one search on the trade site, plus one request per 10 prices. The site limits how many it accepts: DabloonPoe keeps within its limits and says when to wait. For more, open the search on the trade site.") }}</p>
 
     <p class="name next">{{ t("Rows ticked at first") }}</p>
     <label class="check">
@@ -191,6 +191,29 @@ onUnmounted(() => unlisten?.());
       <span>{{ t("best tiers (0: none)") }}</span>
     </div>
     <p class="help">{{ t("When the item has no modifier of these tiers. For example with 2 best tiers, an item with T4, T3 and T9 modifiers gets its T3 and T4 ones ticked.") }}</p>
+
+    <p class="name next">{{ t("Price check overlay") }}</p>
+    <label class="check">
+      <input type="checkbox" :checked="trade().showEstimate !== false" @change="update({ showEstimate: ($event.target as HTMLInputElement).checked })" />
+      {{ t("Show Estimated Value, Range and Reliability card above listings") }}
+    </label>
+    <label class="check">
+      <input type="checkbox" :checked="trade().autoSearch !== false" @change="update({ autoSearch: ($event.target as HTMLInputElement).checked })" />
+      {{ t("Search automatically when opening price check (turn off to search only when clicking Search, saving API rate limit)") }}
+    </label>
+    <div class="row">
+      <span class="name">{{ t("Relax button step") }}</span>
+      <input
+        class="count"
+        type="number"
+        min="1"
+        max="50"
+        :value="trade().relaxStep ?? 5"
+        @change="update({ relaxStep: Math.max(1, Math.min(50, Math.round(Number(($event.target as HTMLInputElement).value) || 5))) })"
+      />
+      <span>%</span>
+    </div>
+    <p class="help">{{ t("How much clicking the Relax (-5%) button lowers each ticked minimum value.") }}</p>
 
     <TradeAccountSettings />
   </section>

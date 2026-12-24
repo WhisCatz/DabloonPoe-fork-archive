@@ -9,7 +9,7 @@
 @property --u { syntax: "<length>"; inherits: true; initial-value: 15px; }
 
 :root {
-  --font: "Atkinson Hyperlegible Next", "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji", sans-serif;
+  --font: "Karla", "Segoe UI", "Segoe UI Symbol", "Segoe UI Emoji", sans-serif;
 
   /* Texts */
   --text: #ffffff;

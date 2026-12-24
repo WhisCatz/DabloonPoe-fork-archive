@@ -23,24 +23,36 @@ const props = defineProps<{
   itemClass?: string;
   /** Verdicts the listings are coloured by (undefined: not coloured). */
   scoreLevels?: { min: number | null; max?: number | null; label: string; color?: string; listing?: string }[];
+  /** User's PoE account name ("WhisCatz" or "WhisCatz#1234"): highlighted in the list. */
+  account?: string;
 }>();
 const emit = defineEmits<{ layout: []; error: [text: string] }>();
+
+/** True when a listing belongs to the user's configured account. */
+function isMine(l: Listing): boolean {
+  const mine = props.account?.trim().toLowerCase();
+  if (!mine) return false;
+  const mineBase = mine.replace(/#\d+$/, "");
+  const acc = l.account.trim().toLowerCase();
+  const seller = l.seller.trim().toLowerCase();
+  return acc === mine || seller === mine || seller === mineBase;
+}
 
 /** A listing's gear score (undefined: no points apply, or the score is off). */
 const scoreOf = (l: { item?: ListingItem }) => (props.rules && l.item ? listingScore(l.item.sections, props.itemClass ?? "", props.rules) : undefined);
 /** Each line's points of a listing (for the opened item). */
 const linePoints = (l: { item?: ListingItem }) => (props.rules && l.item ? listingLinePoints(l.item.sections, props.itemClass ?? "", props.rules) : []);
 const showScores = computed(() => !!props.rules && hasScores(props.rules));
-/** A listing's verdict (its colour; the worst one dimmed, the best one highlighted). */
+/** A listing's verdict (its colour; the worst one dimmed). */
 const verdictOf = (l: { item?: ListingItem }) => {
   const s = scoreOf(l);
   return s === undefined || !props.scoreLevels ? undefined : verdict(s, props.scoreLevels);
 };
-function scoreClass(l: { item?: ListingItem }) {
+function scoreClass(l: Listing) {
   const v = verdictOf(l);
-  return v ? { high: v.listing === "highlight", dim: v.listing === "dim" } : {};
+  return { dim: v?.listing === "dim", mine: isMine(l) };
 }
-/** The verdict's colour on the score badge and the row. */
+/** The verdict's colour on the score badge. */
 function scoreStyle(l: { item?: ListingItem }) {
   const v = verdictOf(l);
   return v ? { "--verdict": readable(v.color) } : {};
@@ -72,7 +84,7 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
       </td>
       <td class="age">{{ age(l.indexed) }}</td>
       <td class="seller" :title="l.seller">
-        <span v-if="l.instant" class="instant" :title="t('Instant Buyout')">⚡</span>{{ l.seller }}
+        <span v-if="isMine(l)" class="you-badge">{{ t("YOU") }}</span><span v-if="l.instant" class="instant" :title="t('Instant Buyout')">⚡</span>{{ l.seller }}
       </td>
       <td class="go">
         <button
@@ -119,39 +131,41 @@ const openListing = (l: Listing) => openUrl(tradeUrl(sellerQuery(props.query(), 
 </template>
 
 <style scoped>
-.listings { width: 100%; border-collapse: separate; border-spacing: 0 0.15em; margin: -0.15em 0; font-size: calc(var(--u) * 0.93); }
-td { padding: 0.08em 0.35em; background: var(--pane); color: var(--text2); }
+.listings { width: 100%; border-collapse: separate; border-spacing: 0 0.18em; margin: -0.18em 0; font-size: calc(var(--u) * 0.91); font-variant-numeric: tabular-nums; }
+td { padding: 0.14em 0.4em; background: var(--pane); color: var(--text2); font-weight: 400; }
 tr > td:first-child { border-radius: 5px 0 0 5px; }
 tr > td:last-child { border-radius: 0 5px 5px 0; }
-.amount { text-align: right; color: var(--text); font-size: calc(var(--u) * 1.03); font-weight: 800; width: 3em; }
+.amount { text-align: right; color: var(--text); font-size: calc(var(--u) * 1.0); font-weight: 700; width: 3em; }
 .currency { white-space: nowrap; }
-.currency img { width: 1.4em; height: 1.4em; vertical-align: -0.32em; margin-right: 0.25em; }
-.age { color: var(--muted); white-space: nowrap; }
+.currency img { width: 1.35em; height: 1.35em; vertical-align: -0.3em; margin-right: 0.25em; }
+.age { color: var(--muted); white-space: nowrap; font-size: calc(var(--u) * 0.86); }
 .seller { max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.you-badge { display: inline-block; margin-right: 0.3em; padding: 0.02em 0.35em; border-radius: 4px; background: var(--accent); color: var(--main-ink); font-size: calc(var(--u) * 0.7); font-weight: 700; vertical-align: 0.06em; }
 .instant { margin-right: 0.2em; }
 .go { width: 7.2em; text-align: right; white-space: nowrap; }
-.go button { padding: 0.28em 0.55em; line-height: 1; vertical-align: middle; }
+.go button { padding: 0.26em 0.52em; line-height: 1; vertical-align: middle; }
 .go button + button { margin-left: 0.2em; }
 /* The verdict's colour fills the score; a dimmed listing keeps a hollow one and readable greys. */
-tr > td.score { width: 3.1em; border-radius: 9px 3px 3px 9px; background: var(--verdict, var(--muted)); color: var(--sel-ink); font-weight: 800; text-align: center; }
+tr > td.score { width: 3.1em; border-radius: 9px 3px 3px 9px; background: var(--verdict, var(--muted)); color: var(--sel-ink); font-weight: 700; text-align: center; }
 tr.dim > td { background: color-mix(in srgb, var(--page) var(--glass), transparent); color: var(--muted); }
-tr.dim > td.amount { font-weight: 600; }
+tr.dim > td.amount { font-weight: 500; }
 tr.dim > td.score { background: var(--field); color: var(--verdict); box-shadow: inset 0 0 0 2px var(--verdict); }
-tr.high > td:not(.score) { box-shadow: inset 0 1px 0 var(--verdict), inset 0 -1px 0 var(--verdict); }
+tr.mine > td { background: var(--info-pane); color: var(--text); }
+tr.mine > td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 tr.item > td { padding: 0; background: none; }
-.listed { background: var(--info-pane); border-radius: 5px 5px 12px 12px; padding: 0.5em 0.95em; }
-.listed p { margin: 0; line-height: 1.28; }
-.listed .title { font-size: calc(var(--u) * 1.06); font-weight: 800; color: var(--text); }
+.listed { background: var(--info-pane); border-radius: 5px 5px 12px 12px; padding: 0.55em 0.95em; }
+.listed p { margin: 0; line-height: 1.3; }
+.listed .title { font-size: calc(var(--u) * 1.04); font-weight: 600; color: var(--text); }
 .listed .ilvl { margin-left: 0.4em; font-weight: 400; font-size: 0.87em; }
-.listed .mods { margin-top: 0.35em; color: var(--current-mods); }
+.listed .mods { margin-top: 0.38em; color: var(--current-mods); }
 .listed .mods p { display: flex; align-items: center; gap: 0.55em; }
-.listed .mods p + p { margin-top: 0.15em; }
+.listed .mods p + p { margin-top: 0.18em; }
 .listed .mods.fractured { color: var(--fractured); }
 .listed .mods.desecrated { color: var(--abyssal); }
-.listed .tier { height: 1.8em; min-width: 1.8em; }
-.listed .tier.t1 { height: 1.5em; min-width: 1.5em; }
-.listed .corrupted { margin-top: 0.2em; color: var(--bad); font-weight: 600; }
-.listed-score { color: var(--verdict, var(--muted)); font-weight: 700; }
-.listed .pts { margin-left: auto; color: var(--good); font-weight: 700; }
+.listed .tier { height: 1.75em; min-width: 1.75em; }
+.listed .tier.t1 { height: 1.48em; min-width: 1.48em; }
+.listed .corrupted { margin-top: 0.22em; color: var(--bad); font-weight: 600; }
+.listed-score { color: var(--verdict, var(--muted)); font-weight: 600; }
+.listed .pts { margin-left: auto; color: var(--good); font-weight: 600; }
 .risk { margin: 0; font-size: calc(var(--u) * 0.9); }
 </style>

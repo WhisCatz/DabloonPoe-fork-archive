@@ -1,6 +1,6 @@
 // Where the user was in the options: the section at the top of the window, how far into it, the
 // lists scrolled inside it and their filters. Kept on this PC (not in the settings file, its backup
-// or its export), so the options open again at the same spot, even after LazyPoe2 was restarted.
+// or its export), so the options open again at the same spot, even after DabloonPoe was restarted.
 import { ref, watch, type Ref } from "vue";
 
 const STORAGE_KEY = "lazypoe2-options-place";
@@ -42,7 +42,7 @@ function read(): Place {
   try {
     return parsePlace(localStorage.getItem(STORAGE_KEY));
   } catch {
-    return parsePlace(null); // No storage (tests, or blocked): remembered until LazyPoe2 quits.
+    return parsePlace(null); // No storage (tests, or blocked): remembered until DabloonPoe quits.
   }
 }
 const place = read();
@@ -50,7 +50,7 @@ function write() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(place));
   } catch {
-    // Storage full or blocked: still remembered until LazyPoe2 quits.
+    // Storage full or blocked: still remembered until DabloonPoe quits.
   }
 }
 

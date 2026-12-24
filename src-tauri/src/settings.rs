@@ -553,11 +553,17 @@ pub struct TradeSettings {
     pub account: String,
     /// The rarity searched at first: "none" (every rarity but unique) or "item" (the item's own).
     pub rarity_filter: String,
+    /// Relax button step in percent (default 5 = -5%).
+    pub relax_step: u32,
+    /// Show the Estimated Value / Range / Reliability card above price check results.
+    pub show_estimate: bool,
+    /// Automatically run a trade search when opening the price check overlay (off = manual Search).
+    pub auto_search: bool,
 }
 
 impl Default for TradeSettings {
     fn default() -> Self {
-        Self { same_base: false, min_percent: 100, sale_type: "securable".into(), tick_tier_min: 1, tick_tier: 2, best_tiers: 2, listings: 10, totals: "both".into(), unique_ticks: "rolled".into(), always_tick: Vec::new(), start_ticks: "settings".into(), account: String::new(), rarity_filter: "none".into() }
+        Self { same_base: false, min_percent: 100, sale_type: "securable".into(), tick_tier_min: 1, tick_tier: 2, best_tiers: 2, listings: 10, totals: "both".into(), unique_ticks: "rolled".into(), always_tick: Vec::new(), start_ticks: "settings".into(), account: String::new(), rarity_filter: "none".into(), relax_step: 5, show_estimate: true, auto_search: true }
     }
 }
 

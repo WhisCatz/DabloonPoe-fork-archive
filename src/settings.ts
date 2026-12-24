@@ -114,7 +114,7 @@ export interface Settings {
     advancedTrading: Binding;
     keepOpen: Binding;
     closeOverlay: Binding;
-    /** Opens the LazyPoe2 window from anywhere; code "" = not set. */
+    /** Opens the DabloonPoe window from anywhere; code "" = not set. */
     showWindow: Binding;
   };
   /** A second key for each shortcut ("Alternate"); code "" = none (the default). */
@@ -188,13 +188,13 @@ export interface Settings {
   /** Currency prices from poe.ninja: league ("" = current softcore league) and units shown. */
   prices: { enabled: boolean; league: string; units: ("exalted" | "chaos" | "divine")[] };
   /** "Search on the trade site": same base or any item of its kind, lowest value searched (% of the item's), which listings. */
-  trade: { sameBase: boolean; minPercent: number; saleType: SaleType; tickTierMin: number; tickTier: number; bestTiers: number; listings: number; totals: TotalsMode; uniqueTicks: UniqueTicks; alwaysTick: AlwaysTick[]; startTicks: StartTicks; account: string; rarityFilter: RarityFilter };
+  trade: { sameBase: boolean; minPercent: number; saleType: SaleType; tickTierMin: number; tickTier: number; bestTiers: number; listings: number; totals: TotalsMode; uniqueTicks: UniqueTicks; alwaysTick: AlwaysTick[]; startTicks: StartTicks; account: string; rarityFilter: RarityFilter; relaxStep?: number; showEstimate?: boolean; autoSearch?: boolean };
   /** Order of the option sections (ids); missing ones go last. */
   optionsOrder: string[];
   /** Option sections the user collapsed. */
   optionsCollapsed: string[];
   optionsHidden?: string[];
-  /** Quit LazyPoe2 once Path of Exile 2, seen running this session, has stayed closed for 10 s. */
+  /** Quit DabloonPoe once Path of Exile 2, seen running this session, has stayed closed for 10 s. */
   quitWithGame: boolean;
   /** The version whose "What's new" was seen ("" in settings from before it existed). */
   lastSeenVersion: string;

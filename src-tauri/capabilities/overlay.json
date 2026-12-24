@@ -39,6 +39,7 @@
     "allow-hide-overlay",
     "allow-trade-search",
     "allow-trade-fetch",
+    "allow-trade-rate-limit",
     "allow-show-overlay",
     "allow-overlay-ready",
     "allow-overlay-max-height",

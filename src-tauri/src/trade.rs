@@ -20,6 +20,9 @@ const FETCH_MAX: usize = 10;
 struct Rule {
     max: usize,
     period: Duration,
+    /// Server-reported hit count at `learned_at` (from `X-Rate-Limit-*-State`).
+    server_used: usize,
+    learned_at: Option<Instant>,
 }
 
 /// The limits of one kind of request (search or fetch), as the trade site last gave them.
@@ -32,10 +35,25 @@ struct Limiter {
 impl Limiter {
     fn new(rules: &[(usize, u64)]) -> Self {
         Self {
-            rules: rules.iter().map(|&(max, secs)| Rule { max, period: Duration::from_secs(secs) }).collect(),
+            rules: rules
+                .iter()
+                .map(|&(max, secs)| Rule { max, period: Duration::from_secs(secs), server_used: 0, learned_at: None })
+                .collect(),
             sent: VecDeque::new(),
             blocked_until: None,
         }
+    }
+
+    /// Effective request count for a rule: max of local timestamps and server-reported state.
+    fn effective_used(&self, rule: &Rule, now: Instant) -> usize {
+        let local = self.sent.iter().filter(|&&t| now.duration_since(t) < rule.period).count();
+        if let Some(at) = rule.learned_at
+            && now.duration_since(at) < rule.period
+        {
+            let after = self.sent.iter().filter(|&&t| t > at).count();
+            return local.max(rule.server_used + after);
+        }
+        local
     }
 
     /// Seconds to wait before the next request, or None when it can go now.
@@ -53,9 +71,20 @@ impl Limiter {
         self.rules
             .iter()
             .filter_map(|rule| {
+                let used = self.effective_used(rule, now);
+                // One request of margin: avoids tripping GGG's 60s/600s 429 penalty even if the trade site is open too.
+                if used + 1 < rule.max.max(2) {
+                    return None;
+                }
                 let recent: Vec<_> = self.sent.iter().filter(|&&t| now.duration_since(t) < rule.period).collect();
-                // One request of margin: other tools of the user (the trade site itself) count too.
-                (recent.len() + 1 >= rule.max.max(2)).then(|| (rule.period - now.duration_since(*recent[0])).as_secs() + 1)
+                if let Some(&&oldest) = recent.first() {
+                    Some((rule.period - now.duration_since(oldest)).as_secs() + 1)
+                } else if let Some(at) = rule.learned_at {
+                    // Usage came from another tool / browser tab: pause briefly so the bucket can drain.
+                    Some(((rule.period.saturating_sub(now.duration_since(at))).as_secs() + 1).min(10))
+                } else {
+                    Some(5)
+                }
             })
             .max()
     }
@@ -73,12 +102,20 @@ impl Limiter {
             let states = text(&format!("x-rate-limit-{policy}-state")).map(parse).unwrap_or_default();
             for (i, limit) in limits.iter().enumerate() {
                 let [max, period, ..] = limit[..] else { continue };
-                rules.push(Rule { max: max as usize, period: Duration::from_secs(period) });
+                let state = states.get(i).map(|s| &s[..]);
+                let server_used = state.and_then(|s| s.first().copied()).unwrap_or(0) as usize;
+                rules.push(Rule {
+                    max: max as usize,
+                    period: Duration::from_secs(period),
+                    server_used,
+                    learned_at: Some(now),
+                });
                 // Already restricted (state's third number): wait as long as the site says.
-                if let Some(&[_, _, restricted]) = states.get(i).map(|s| &s[..])
+                if let Some(&[_, _, restricted]) = state
                     && restricted > 0
                 {
-                    self.blocked_until = Some(now + Duration::from_secs(restricted));
+                    let until = now + Duration::from_secs(restricted);
+                    self.blocked_until = Some(self.blocked_until.map_or(until, |cur| cur.max(until)));
                 }
             }
         }
@@ -86,6 +123,41 @@ impl Limiter {
             self.rules = rules;
         }
     }
+
+    /// Current usage of the tightest/longest rule, for the overlay's live rate-limit indicator.
+    fn status(&mut self, now: Instant) -> RateLimitStatus {
+        let blocked_secs = self.blocked_until.and_then(|u| (u > now).then(|| (u - now).as_secs() + 1)).unwrap_or(0);
+        let longest = self.rules.iter().map(|r| r.period).max().unwrap_or_default();
+        while self.sent.front().is_some_and(|&t| now.duration_since(t) > longest) {
+            self.sent.pop_front();
+        }
+        // Pick the rule with highest utilization (falling back to the longest window).
+        let (used, max, period_secs) = self
+            .rules
+            .iter()
+            .map(|r| (self.effective_used(r, now), r.max, r.period.as_secs()))
+            .max_by(|a, b| {
+                let ra = (a.0 as f64) / (a.1.max(1) as f64);
+                let rb = (b.0 as f64) / (b.1.max(1) as f64);
+                ra.partial_cmp(&rb).unwrap_or(std::cmp::Ordering::Equal).then_with(|| a.2.cmp(&b.2))
+            })
+            .unwrap_or((0, 15, 60));
+        RateLimitStatus { used, max, period_secs, blocked_secs }
+    }
+}
+
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RateLimitStatus {
+    pub used: usize,
+    pub max: usize,
+    pub period_secs: u64,
+    pub blocked_secs: u64,
+}
+
+#[tauri::command]
+pub fn trade_rate_limit() -> RateLimitStatus {
+    with_limiter(Kind::Search, |l| l.status(Instant::now()))
 }
 
 struct Limits {
@@ -115,13 +187,13 @@ fn with_limiter<T>(kind: Kind, f: impl FnOnce(&mut Limiter) -> T) -> T {
     })
 }
 
-/// How LazyPoe2 identifies itself to pathofexile.com (the data scripts: scripts/user-agent.mjs).
+/// How DabloonPoe identifies itself to pathofexile.com (the data scripts: scripts/user-agent.mjs).
 ///
 /// GGG's rule (https://www.pathofexile.com/developer/docs, "User Agent") asks for
 /// `OAuth {$clientId}/{$version} (contact: {$contact}) ...`. The `OAuth {$clientId}` part can't be met:
-/// LazyPoe2 has no client id, as GGG doesn't take new applications at the moment, and a made-up one
+/// DabloonPoe has no client id, as GGG doesn't take new applications at the moment, and a made-up one
 /// would be false. If GGG registers the app, the format must become `OAuth {clientId}/…`.
-const USER_AGENT: &str = concat!("DabloonPoe/", env!("CARGO_PKG_VERSION"), " (contact: https://github.com/WhisCatz/LazyPoe-Whiskers)");
+const USER_AGENT: &str = concat!("DabloonPoe/", env!("CARGO_PKG_VERSION"), " (contact: https://github.com/WhisCatz/DabloonPoe)");
 
 fn builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
@@ -213,6 +285,20 @@ mod tests {
         assert_eq!(limiter.wait(now + Duration::from_secs(11)), None);
     }
 
+    #[test]
+    fn syncs_server_state_to_avoid_penalty() {
+        let now = Instant::now();
+        let mut limiter = Limiter::new(&[(5, 10)]);
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert("x-rate-limit-rules", "Ip".parse().unwrap());
+        headers.insert("x-rate-limit-ip", "5:10:60,15:60:120".parse().unwrap());
+        headers.insert("x-rate-limit-ip-state", "4:10:0,4:60:0".parse().unwrap());
+        limiter.learn(&headers, now);
+        // Server says 4/5 used in 10s -> must pause briefly before hitting 5/5 + 60s penalty.
+        assert!(limiter.wait(now + Duration::from_secs(1)).is_some());
+        assert_eq!(limiter.status(now + Duration::from_secs(1)).used, 4);
+    }
+
     /// Read from a local server standing for the site: nothing is sent to pathofexile.com.
     #[test]
     fn identifies_itself() {
@@ -235,7 +321,7 @@ mod tests {
         let request = received.join().unwrap();
         let agents: Vec<_> = request.lines().filter_map(|l| l.split_once(": ").filter(|(name, _)| name.eq_ignore_ascii_case("user-agent"))).map(|(_, value)| value).collect();
         let version = env!("CARGO_PKG_VERSION");
-        assert_eq!(agents, [format!("DabloonPoe/{version} (contact: https://github.com/WhisCatz/LazyPoe-Whiskers)")]);
+        assert_eq!(agents, [format!("DabloonPoe/{version} (contact: https://github.com/WhisCatz/DabloonPoe)")]);
         // No registration with GGG to claim, no browser to pretend to be.
         assert!(!agents[0].contains("OAuth") && !agents[0].contains("Mozilla"));
     }

@@ -25,10 +25,10 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://github.com/WhisCatz/LazyPoe-Whiskers"
+          "url": "https://github.com/WhisCatz/DabloonPoe"
         },
         {
-          "url": "https://github.com/WhisCatz/LazyPoe-Whiskers/*"
+          "url": "https://github.com/WhisCatz/DabloonPoe/*"
         },
         {
           "url": "https://www.pathofexile.com/*"

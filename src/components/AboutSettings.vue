@@ -7,7 +7,6 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { getSettings, type Settings } from "../settings";
 import { REPO_URL as REPO } from "../links";
 import { t } from "../i18n";
-import GggNotice from "./GggNotice.vue";
 import { debugReport, debugState, openDebugReport, setRecording, watchDebugState } from "../debug";
 
 function showWhatsNew() {
@@ -104,7 +103,6 @@ onUnmounted(() => {
       <strong>DabloonPoe {{ version }}</strong>
       <span class="muted">{{ t(" · free and open source (GPL-3.0) · it reads the clipboard, the screen when you ask for it, and the data of the trade site and poe.ninja") }}</span>
     </p>
-    <GggNotice class="line" />
 
     <div class="row">
       <button @click="showWhatsNew">{{ t("What's new") }}</button>

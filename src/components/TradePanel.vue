@@ -9,12 +9,12 @@ import { readable } from "../readable-color";
 import { latestSearch } from "../item/latest-search";
 import { instantBuyoutFromSearch } from "../item/listing-sale-type";
 import { withPriceCurrency, filterListingCurrencies, SEARCH_PRICE_CURRENCIES, fetchBoundedBatches, hasListingPrice } from "../item/listing-currency-filter";
-import { isOwnAccount, toListing, type Listing } from "../item/trade-listing";
+import { toListing, type Listing } from "../item/trade-listing";
 import TradeListings from "./TradeListings.vue";
 import { gradeColourOf, itemGrades, itemVerdict, type ItemRules } from "../item/item-rules";
 import { tiersTooltip } from "../item/tiers-tooltip";
 import { currentModTiers } from "../item/possible-mods";
-import { computed, nextTick, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { invoke } from "@tauri-apps/api/core";
 import { modData } from "../mod-data";
@@ -44,6 +44,8 @@ import {
 import { startFromPriceCheck, type ItemStart } from "../item/advanced-trade";
 import { debugLog } from "../debug";
 import { currencyName, errorText } from "../item/listing";
+import { estimateBallpark, relaxPicks, tradeSearchCache } from "../item/ballpark";
+import { prices } from "../prices";
 
 const props = defineProps<{
   item: ParsedItem;
@@ -106,7 +108,7 @@ function apply(p: Preset) {
 watch(
   found,
   () => {
-    sameBase.value = opts.value.sameBase;
+    sameBase.value = opts.value.sameBase || found.value.category === "map.waystone";
     maxRequiredLevel.value = false;
     useItemLevel.value = false;
     itemLevelInput.value = String(props.item.itemLevel ?? "");
@@ -126,7 +128,7 @@ watch(
 const GROUPS: { id: RowGroup; title: string }[] = [
   { id: "weapon", title: "Weapon" },
   { id: "defence", title: "Defences" },
-  { id: "total", title: "Totals" },
+  { id: "total", title: "Pseudo Filters" },
   { id: "socket", title: "Sockets" },
   { id: "implicit", title: "Implicit" },
   { id: "prefix", title: "Prefixes" },
@@ -139,6 +141,17 @@ const GROUPS: { id: RowGroup; title: string }[] = [
 const groups = computed(() =>
   GROUPS.map((g) => ({ ...g, rows: found.value.rows.filter((r) => r.group === g.id) })).filter((g) => g.rows.length),
 );
+/** Secondary filters (Rarity, Corrupted/Mirrored/etc., Req Level, Payment currency): collapsed by default. */
+const filtersOpen = ref(false);
+const activeSecondaryCount = computed(() => {
+  let n = 0;
+  if (!found.value.unique && rarity.value !== "any") n++;
+  for (const s of props.item.gem ? GEM_STATES : ITEM_STATES) if (states.value[s.id] !== "any") n++;
+  if (maxRequiredLevel.value) n++;
+  if (priceCurrency.value) n++;
+  if (excludedCurrencies.value.length) n++;
+  return n;
+});
 
 /** A modifier's tier; for a total, a defence or a DPS, the tiers of the modifiers in it (best first). */
 function tiersOf(r: TradeRow): number[] {
@@ -179,6 +192,11 @@ function toggle(r: TradeRow) {
   const p = picks.value[r.key];
   picks.value[r.key] = { ...p, checked: !p.checked };
 }
+/** Toggles searching a fractured/desecrated/crafted mod as its specific origin vs any explicit. */
+function toggleOrigin(r: TradeRow) {
+  const p = picks.value[r.key];
+  picks.value[r.key] = { ...p, checked: true, useOrigin: !p?.useOrigin };
+}
 /** The lowest or highest value searched (empty: no bound). Typing one ticks the row. */
 function setBound(r: TradeRow, bound: "min" | "max", raw: string) {
   const n = raw.trim() === "" ? undefined : Number(raw.replace(",", "."));
@@ -212,8 +230,8 @@ function toggleExclusions() {
 }
 const exclusionChoices=["chance","regal","alch","aug","transmute","vaal","chaos","exalted","divine"];
 
-const currentQuery = () =>
-  withPriceCurrency(tradeQuery(found.value, picks.value, { ...opts.value, sameBase: sameBase.value, rarity: rarity.value, states: states.value, minItemLevel: minimumItemLevel.value, maxRequiredLevel: maxRequiredLevel.value ? levelLimit.value : undefined }, props.item),priceCurrency.value);
+const currentQuery = (forSite = false) =>
+  withPriceCurrency(tradeQuery(found.value, picks.value, { ...opts.value, sameBase: sameBase.value, rarity: rarity.value, states: states.value, minItemLevel: minimumItemLevel.value, maxRequiredLevel: maxRequiredLevel.value ? levelLimit.value : undefined }, props.item, forSite), priceCurrency.value);
 
 defineExpose({ search });
 /** An item whose base and kind are unknown, or no league yet: says so, and no search is sent. */
@@ -223,10 +241,10 @@ function refused(): boolean {
   nextTick(() => emit("layout"));
   return true;
 }
-/** Opens the search on the trade site, in the browser. */
+/** Opens the search on the trade site, in the browser (uses Weighted Sum for combined elemental rows). */
 async function search() {
   if (refused()) return;
-  const query = currentQuery();
+  const query = currentQuery(true);
   debugLog(`price check search in ${props.league}: ${JSON.stringify(query)}`);
   await openUrl(tradeUrl(query, props.league));
 }
@@ -236,6 +254,25 @@ type SearchResults = { id: string; total: number; ids: string[]; fetched: number
 const results = ref<SearchResults | null>(null);
 const loading = ref(false);
 const priceError = ref("");
+/** Live trade API rate-limit status from trade.rs. */
+type RateLimitStatus = { used: number; max: number; periodSecs: number; blockedSecs: number };
+const rateLimit = ref<RateLimitStatus | null>(null);
+const refreshRateLimit = () => {
+  invoke<RateLimitStatus>("trade_rate_limit").then((s) => (rateLimit.value = s)).catch(() => {});
+};
+onMounted(refreshRateLimit);
+
+/** Configurable relax step in percent (default 5 = -5%). */
+const relaxStep = computed(() => Math.min(50, Math.max(1, opts.value.relaxStep ?? 5)));
+/** Whether the Estimated Value card is expanded (collapsible with ^). */
+const estimateOpen = ref(true);
+/** Local statistical estimate (Estimated Value, Range, Reliability) from live listings + poe.ninja rates. */
+const ballpark = computed(() => (results.value?.listings.length ? estimateBallpark(results.value.listings, prices.snapshot, results.value.total) : null));
+/** Lowers every ticked numeric minimum by relaxStep% and re-searches to find comparable listings. */
+function relax() {
+  picks.value = relaxPicks(found.value, picks.value, relaxStep.value);
+  searchPrices();
+}
 /** The ticks changed since the prices were searched. */
 const stale = computed(() => !!results.value && (results.value.query !== JSON.stringify(currentQuery()) || JSON.stringify(results.value.exclusions)!==JSON.stringify(excludedCurrencies.value)));
 
@@ -253,7 +290,7 @@ async function fetchMore() {
     // Another item's search started meanwhile: this reply is no longer wanted.
     if (results.value !== r) return;
     r.fetched += next.length;
-    const candidates=raw.filter(x=>x && !isOwnAccount(x.listing?.account?.name??"", opts.value.account));
+    const candidates = raw.filter(Boolean);
     r.unpriced+=candidates.filter(x=>!hasListingPrice(x)).length;
     const filtered=filterListingCurrencies(candidates.filter(hasListingPrice),r.exclusions,x=>x.listing.price.currency);
     r.currencyHidden+=filtered.hidden;
@@ -265,40 +302,64 @@ async function fetchMore() {
     if (results.value === r) priceError.value = errorText(e);
   } finally {
     if (results.value === r) loading.value = false;
+    refreshRateLimit();
     nextTick(() => emit("layout"));
   }
 }
 
 /** Counts the searches: a newer one (another item) makes the replies of older ones obsolete. */
 const runSearch = latestSearch();
-async function searchPrices() {
+async function searchPrices(force = false) {
   if (refused()) return;
   const query = currentQuery();
+  const queryJson = JSON.stringify(query);
   const currency = priceCurrency.value;
-  const exclusions=[...excludedCurrencies.value];
+  const exclusions = [...excludedCurrencies.value];
+  const cacheKey = `${props.league}|${queryJson}|${exclusions.join(",")}`;
+  if (!force) {
+    const cached = tradeSearchCache.get(cacheKey) as SearchResults | undefined;
+    if (cached) {
+      priceError.value = "";
+      loading.value = false;
+      results.value = { ...cached, listings: [...cached.listings] };
+      refreshRateLimit();
+      return;
+    }
+  }
   await runSearch(
     () => invoke<{ id: string; total: number; result: string[] }>("trade_search", { league: props.league, query }),
     async (r) => {
-    results.value = { id: r.id, total: r.total, ids: r.result ?? [], fetched: 0, listings: [], query: JSON.stringify(query),currency,exclusions,currencyHidden:0,unpriced:0 };
-    // The reactive copy, the one results.value gives back: compared below.
-    const res = results.value;
-    // The listings chosen in the options: 10 a request.
-    const wanted = opts.value.listings === 20 ? 20 : 10;
-    // Own/excluded listings may take room; reuse the existing three-batch ceiling.
-    await fetchBoundedBatches(()=>results.value===res && res.listings.length<wanted && res.fetched<res.ids.length && !priceError.value,fetchMore);
-    if (results.value === res) res.listings.splice(wanted);
+      results.value = { id: r.id, total: r.total, ids: r.result ?? [], fetched: 0, listings: [], query: queryJson, currency, exclusions, currencyHidden: 0, unpriced: 0 };
+      const res = results.value;
+      const wanted = opts.value.listings === 20 ? 20 : 10;
+      await fetchBoundedBatches(() => results.value === res && res.listings.length < wanted && res.fetched < res.ids.length && !priceError.value, fetchMore);
+      if (results.value === res) {
+        res.listings.splice(wanted);
+        if (!priceError.value) tradeSearchCache.set(cacheKey, { ...res, listings: [...res.listings] });
+      }
     },
     { loading: (value) => { loading.value = value; }, error: (error) => { priceError.value = error ? errorText(error) : ""; } },
   );
+  refreshRateLimit();
   nextTick(() => emit("layout"));
 }
-// Each new item: its prices searched once, right away (two requests).
+// Each new item: restore from cache if present, or auto-search if enabled in options.
 onUnmounted(() => { runSearch.invalidate(); results.value = null; });
 watch([found, () => props.league], () => {
   runSearch.invalidate();
   loading.value = false;
   results.value = null;
-  searchPrices();
+  priceError.value = "";
+  const cacheKey = `${props.league}|${JSON.stringify(currentQuery())}|${excludedCurrencies.value.join(",")}`;
+  const cached = tradeSearchCache.get(cacheKey) as SearchResults | undefined;
+  if (cached) {
+    results.value = { ...cached, listings: [...cached.listings] };
+    refreshRateLimit();
+  } else if (opts.value.autoSearch !== false) {
+    searchPrices();
+  } else {
+    refreshRateLimit();
+  }
 }, { immediate: true });
 
 </script>
@@ -306,242 +367,326 @@ watch([found, () => props.league], () => {
 <template>
   <section class="trade">
     <header class="head item-head">
-      <h2>{{ item.name ?? item.baseLabel ?? item.baseType }}</h2>
+      <div class="head-row">
+        <h2>{{ item.name ?? item.baseLabel ?? item.baseType }}</h2>
+        <span
+          v-if="ownScore"
+          class="score-pill"
+          :style="{ '--verdict': readable(ownScore.verdict?.color ?? 'var(--muted)') }"
+          :title="t('Gear score of your item, based on your build profile rules')"
+        >
+          <strong>{{ ownScore.total }}</strong><template v-if="ownScore.verdict"> · {{ t(ownScore.verdict.label) }}</template>
+        </span>
+      </div>
       <p class="meta">{{ t("Price check") }} · <template v-if="league">{{ league }} · </template>{{ saleLabel }}</p>
     </header>
-    <p v-if="ownScore" class="pane own-score" :style="{ color: readable(ownScore.verdict?.color ?? 'var(--muted)') }">
-      <b>{{ t("Gear score") }} {{ ownScore.total }}</b><template v-if="ownScore.verdict"> · {{ t(ownScore.verdict.label) }}</template>
-    </p>
 
-    <div class="tools">
-    <p class="pane craft-row">
-      <button type="button" class="craft-open trading-open" @click="emit('advanced', startFromPriceCheck(item, found, picks, currentQuery()))"><AppIcon name="search" /> {{ t("Advanced Trading") }}</button>
-      <span>{{ t("Every filter of the trade site, from this search.") }}</span>
-    </p>
-    </div>
-    <div class="pane presets">
+    <div class="pane top-bar">
       <button :class="{ active: preset === 'similar' }" :title="t('The good tiers, values a bit lowered (Options → Price check)')" @click="apply('similar')">
         {{ t("Similar") }}
       </button>
       <button :class="{ active: preset === 'exact' }" :title="t('Every modifier, at its exact value')" @click="apply('exact')">{{ t("Exact") }}</button>
-      <button :class="{ active: preset === 'base' }" :title="t('Nothing ticked: the base alone')" @click="apply('base')">{{ t("Base only") }}</button>
-      <button class="all" @click="tickAll(true)">{{ t("Tick all") }}</button>
-      <button @click="tickAll(false)">{{ t("Untick all") }}</button>
-    </div>
-    <div class="pane filters">
-    <label v-if="!found.unique && found.category && found.resolved" class="check base">
-      <input v-model="sameBase" type="checkbox" />
-      {{ t("Only {base}", { base: found.base }) }}
-    </label>
-    <label v-if="!found.unique" class="check base" :title="t('Only items of this rarity, as on the trade site')">
-      {{ t("Rarity") }}
-      <select v-model="rarity" class="rarity">
-        <option value="any">{{ t("Any rarity (no filter)") }}</option>
-        <option value="normal">{{ t("Normal") }}</option>
-        <option value="magic">{{ t("Magic") }}</option>
-        <option value="rare">{{ t("Rare") }}</option>
-      </select>
-    </label>
-    <div class="states" role="group" :aria-label="t('State of the items searched')" :title="t('The search starts with every item, whatever its state. Corrupted, Mirrored, Sanctified and Fractured items may sell at other prices: choose Yes or No to filter them.')">
-      <label v-for="s in item.gem ? GEM_STATES : ITEM_STATES" :key="s.id" class="check">
-        {{ t(s.label) }}
-        <select v-model="states[s.id]" class="rarity">
-          <option value="any">{{ t("With or without") }}</option>
-          <option value="true">{{ t("Yes") }}</option>
-          <option value="false">{{ t("No") }}</option>
-        </select>
-      </label>
-    </div>
-    <label v-if="!item.gem" class="check base">
-      <input v-model="useItemLevel" type="checkbox" />
-      {{ t("Item level minimum") }}
-      <input v-model="itemLevelInput" class="level" type="number" min="1" max="100" step="1" :aria-label="t('Item level minimum')" @click.stop />
-    </label>
-    <p v-if="!item.gem && preset === 'base'" class="base">{{ t("For crafting bases, enable Item level minimum to exclude lower-level items.") }}</p>
-    <p v-if="useItemLevel && minimumItemLevel === undefined" class="base">{{ t("Enter a whole item level from 1 to 100; no item level filter is applied.") }}</p>
-    <label v-if="item.requiredLevel" class="check base" :title="t('Only items your character can use at the same level: for levelling gear.')">
-      <input v-model="maxRequiredLevel" type="checkbox" />
-      {{ t("Requires level") }}
-      <input
-        class="level"
-        type="number"
-        min="1"
-        max="100"
-        :value="levelLimit"
-        @change="setLevelLimit(($event.target as HTMLInputElement).value)"
-        @click.stop
-      />
-      {{ t("or less") }}
-    </label>
-
-    </div>
-
-    <div v-for="g in groups" :key="g.id" class="group" :data-role="roleOf(g.id)">
-      <h3 class="tab-label">{{ t(g.title) }}</h3>
-      <div
-        v-for="r in g.rows"
-        :key="r.key"
-        class="row glass-row"
-        :class="{ on: picks[r.key]?.checked, lit: picks[r.key]?.checked, covered: r.partOf?.length && !picks[r.key]?.checked }"
-        :title="rowTitle(r)"
-      >
-        <label class="line">
-          <input type="checkbox" :checked="picks[r.key]?.checked" @change="toggle(r)" />
-          <span class="text">
-            <template v-if="isComputed(r)">{{ t(r.label) }}: <strong>{{ shownValue(r) }}</strong></template>
-            <template v-else>{{ r.label }}</template>
-            <span
-              v-if="r.note === 'Q20'"
-              class="note q20"
-              :title="t('Searched at 20% quality, as the trade site counts it. The item has less quality: {now} now.', { now: Math.round((r.now ?? 0) * 10) / 10 })"
-            >{{ t("at 20% quality") }}</span>
-            <span v-if="r.note === 'Q20' && r.now !== undefined" class="now">{{ t("now {value}", { value: Math.round(r.now * 10) / 10 }) }}</span>
-          </span>
-          <span v-for="tier in tiersOf(r)" :key="tier" class="tier" :class="tierClass(tier)">T{{ tier }}</span>
-          <template v-if="!r.flag">
-            <input
-              class="min"
-              type="number"
-              :step="step(r)"
-              :value="picks[r.key]?.min"
-              :title="t('Lowest value searched')"
-              @change="setBound(r, 'min', ($event.target as HTMLInputElement).value)"
-              @click.stop
-            />
-            <input
-              class="min"
-              type="number"
-              :step="step(r)"
-              :value="picks[r.key]?.max"
-              :placeholder="t('max')"
-              :title="t('Highest value searched')"
-              @change="setBound(r, 'max', ($event.target as HTMLInputElement).value)"
-              @click.stop
-            />
-          </template>
-        </label>
-        <input
-          v-if="picks[r.key]?.checked && bounds(r)"
-          class="slider"
-          type="range"
-          :min="bounds(r)![0]"
-          :max="bounds(r)![1]"
-          :step="step(r)"
-          :value="picks[r.key]?.min"
-          :style="{ '--fill': fill(r) }"
-          @input="setBound(r, 'min', ($event.target as HTMLInputElement).value)"
-        />
-        <p v-if="r.target.id === 'total_augment_sockets'" class="counted">{{ t("Includes sockets with Socket-Bound Augments") }}</p>
-        <p v-if="r.partOf?.length && !picks[r.key]?.checked" class="counted">{{ countedIn(r) }}</p>
-      </div>
-    </div>
-
-    <p v-if="found.unknown.length" class="note-warn unknown">{{ t("Not on the trade site:") }} {{ found.unknown.join(" · ") }}</p>
-
-    <!-- Always in sight: the currency asked for; the less used exclusions behind their button. -->
-    <section class="pane payment">
-      <div class="payment-row">
-      <label class="check">
-        {{ t("Payment currency") }}
-        <select v-model="priceCurrency" class="rarity">
-          <option value="">{{ t("Any currency") }}</option>
-          <option v-for="id in SEARCH_PRICE_CURRENCIES" :key="id" :value="id">{{ id === "exalted_divine" ? t("Exalted or Divine") : currencyName(id) }}</option>
-        </select>
-      </label>
-      <button type="button" :class="{ active: excludedCurrencies.length }" :aria-expanded="excluding" aria-controls="payment-exclusions" @click="toggleExclusions">
-        <AppIcon :name="excluding ? 'chevron-down' : 'chevron-right'" /> {{ t("Hide currencies") }}<template v-if="excludedCurrencies.length"> ({{ excludedCurrencies.length }})</template>
+      <button :class="{ active: preset === 'base' }" :title="t('Nothing ticked: the base alone')" @click="apply('base')">{{ t("Base") }}</button>
+      <button class="sep" :title="t('Tick all')" @click="tickAll(true)">{{ t("All") }}</button>
+      <button :title="t('Untick all')" @click="tickAll(false)">{{ t("None") }}</button>
+      <button type="button" class="util" :title="t('Every filter of the trade site, from this search.')" @click="emit('advanced', startFromPriceCheck(item, found, picks, currentQuery()))">
+        <AppIcon name="search" /> {{ t("Advanced") }}
       </button>
-      </div>
-      <p class="payment-help" :class="{ pending: currencyStale }">{{ t("Show only listings sold for the currency you choose. Press Search prices to apply a change.") }}</p>
-      <div v-if="excluding" id="payment-exclusions" class="exclusions">
-        <p class="payment-help choose">{{ t("Tick the currencies to hide from the prices shown here:") }}</p>
-        <div class="choices">
-          <label v-for="id in exclusionChoices" :key="id" class="check"><input v-model="excludedCurrencies" type="checkbox" :value="id" />{{ currencyName(id) }}</label>
+      <button type="button" class="util" :title="t('Back to the mods')" @click="emit('back')">{{ t("Mods") }}</button>
+    </div>
+
+    <div class="trade-body">
+      <div class="trade-left">
+        <div class="left-scroll">
+          <div class="pane core-filters">
+            <label v-if="!found.unique && found.category && found.resolved" class="check base">
+              <input v-model="sameBase" type="checkbox" />
+              {{ t("Only {base}", { base: found.base }) }}
+            </label>
+            <label v-if="!item.gem" class="check base ilvl">
+              <input v-model="useItemLevel" type="checkbox" />
+              {{ t("Item Level") }}
+              <input v-model="itemLevelInput" class="level" type="number" min="1" max="100" step="1" :aria-label="t('Item level minimum')" @click.stop />
+            </label>
+            <p v-if="useItemLevel && minimumItemLevel === undefined" class="warn">{{ t("Enter 1–100.") }}</p>
+          </div>
+
+          <div v-for="g in groups" :key="g.id" class="group" :data-role="roleOf(g.id)">
+            <h3 class="tab-label">{{ t(g.title) }}</h3>
+            <div
+              v-for="r in g.rows"
+              :key="r.key"
+              class="row glass-row"
+              :class="{ on: picks[r.key]?.checked, lit: picks[r.key]?.checked, covered: r.partOf?.length && !picks[r.key]?.checked }"
+              :title="rowTitle(r)"
+            >
+              <label class="line">
+                <input type="checkbox" :checked="picks[r.key]?.checked" @change="toggle(r)" />
+                <span class="text">
+                  <template v-if="isComputed(r)">{{ t(r.label) }}: <strong>{{ shownValue(r) }}</strong></template>
+                  <template v-else>{{ r.label }}</template>
+                  <span
+                    v-if="r.note === 'Q20'"
+                    class="note q20"
+                    :title="t('Searched at 20% quality, as the trade site counts it. The item has less quality: {now} now.', { now: Math.round((r.now ?? 0) * 10) / 10 })"
+                  >Q20</span>
+                </span>
+                <button
+                  v-if="r.origin"
+                  type="button"
+                  class="origin-tag"
+                  :class="[r.origin, { on: picks[r.key]?.useOrigin }]"
+                  :title="picks[r.key]?.useOrigin ? t('Searching as {kind} mod (click to search as any explicit)', { kind: r.origin }) : t('Searching as any explicit mod (click to search as {kind})', { kind: r.origin })"
+                  @click.stop.prevent="toggleOrigin(r)"
+                >
+                  <template v-if="picks[r.key]?.useOrigin">✓ </template>{{ r.origin.toUpperCase() }}
+                </button>
+                <span v-for="tier in tiersOf(r)" :key="tier" class="tier" :class="tierClass(tier)">T{{ tier }}</span>
+                <template v-if="!r.flag">
+                  <input
+                    class="min"
+                    type="number"
+                    :step="step(r)"
+                    :value="picks[r.key]?.min"
+                    :title="t('Lowest value searched')"
+                    @change="setBound(r, 'min', ($event.target as HTMLInputElement).value)"
+                    @click.stop
+                  />
+                  <input
+                    class="min"
+                    type="number"
+                    :step="step(r)"
+                    :value="picks[r.key]?.max"
+                    :placeholder="t('max')"
+                    :title="t('Highest value searched')"
+                    @change="setBound(r, 'max', ($event.target as HTMLInputElement).value)"
+                    @click.stop
+                  />
+                </template>
+              </label>
+              <input
+                v-if="picks[r.key]?.checked && bounds(r)"
+                class="slider"
+                type="range"
+                :min="bounds(r)![0]"
+                :max="bounds(r)![1]"
+                :step="step(r)"
+                :value="picks[r.key]?.min"
+                :style="{ '--fill': fill(r) }"
+                @input="setBound(r, 'min', ($event.target as HTMLInputElement).value)"
+              />
+            </div>
+          </div>
+
+          <p v-if="found.unknown.length" class="note-warn unknown">{{ t("Not on the trade site:") }} {{ found.unknown.join(" · ") }}</p>
+
+          <section class="pane drawer">
+            <button type="button" class="drawer-toggle" :aria-expanded="filtersOpen" @click="filtersOpen = !filtersOpen">
+              <AppIcon :name="filtersOpen ? 'chevron-down' : 'chevron-right'" />
+              <span>{{ t("Filters & Currency") }}</span>
+              <span v-if="activeSecondaryCount" class="badge">{{ activeSecondaryCount }}</span>
+              <span v-if="currencyStale" class="stale-dot" :title="t('Press Search prices to apply a change.')">•</span>
+            </button>
+            <div v-if="filtersOpen" class="drawer-body">
+              <label v-if="!found.unique" class="check" :title="t('Only items of this rarity, as on the trade site')">
+                {{ t("Rarity") }}
+                <select v-model="rarity" class="rarity">
+                  <option value="any">{{ t("Any") }}</option>
+                  <option value="normal">{{ t("Normal") }}</option>
+                  <option value="magic">{{ t("Magic") }}</option>
+                  <option value="rare">{{ t("Rare") }}</option>
+                </select>
+              </label>
+              <label v-for="s in item.gem ? GEM_STATES : ITEM_STATES" :key="s.id" class="check">
+                {{ t(s.label) }}
+                <select v-model="states[s.id]" class="rarity">
+                  <option value="any">{{ t("Any") }}</option>
+                  <option value="true">{{ t("Yes") }}</option>
+                  <option value="false">{{ t("No") }}</option>
+                </select>
+              </label>
+              <label v-if="item.requiredLevel" class="check span-all" :title="t('Only items your character can use at the same level: for levelling gear.')">
+                <input v-model="maxRequiredLevel" type="checkbox" />
+                {{ t("Req. level ≤") }}
+                <input
+                  class="level"
+                  type="number"
+                  min="1"
+                  max="100"
+                  :value="levelLimit"
+                  @change="setLevelLimit(($event.target as HTMLInputElement).value)"
+                  @click.stop
+                />
+              </label>
+              <label class="check span-all">
+                {{ t("Currency") }}
+                <select v-model="priceCurrency" class="rarity">
+                  <option value="">{{ t("Any") }}</option>
+                  <option v-for="id in SEARCH_PRICE_CURRENCIES" :key="id" :value="id">{{ id === "exalted_divine" ? t("Exalted or Divine") : currencyName(id) }}</option>
+                </select>
+              </label>
+              <div class="span-all">
+                <button type="button" class="small-btn" :class="{ active: excludedCurrencies.length }" :aria-expanded="excluding" aria-controls="payment-exclusions" @click="toggleExclusions">
+                  <AppIcon :name="excluding ? 'chevron-down' : 'chevron-right'" /> {{ t("Hide currencies") }}<template v-if="excludedCurrencies.length"> ({{ excludedCurrencies.length }})</template>
+                </button>
+                <div v-if="excluding" id="payment-exclusions" class="choices">
+                  <label v-for="id in exclusionChoices" :key="id" class="check"><input v-model="excludedCurrencies" type="checkbox" :value="id" />{{ currencyName(id) }}</label>
+                </div>
+              </div>
+            </div>
+          </section>
         </div>
-        <p class="payment-help">{{ t("Hidden currencies are left out of the first 30 listings at most, so fewer prices may show. The Trade site button only applies the payment currency.") }}</p>
-      </div>
-    </section>
-    <footer class="actions">
-      <button class="primary" :disabled="loading" @click="searchPrices">
-        {{ loading ? t("Searching…") : t("Search prices") }} ({{ checkedCount }})
-      </button>
-      <button :title="t('Search on the trade site (opens your browser)')" @click="search">{{ t("Trade site") }} <AppIcon name="external-link" /></button>
-      <button @click="emit('back')">{{ t("Back to the mods") }}</button>
-    </footer>
 
-    <section v-if="results || priceError" class="prices">
-      <p v-if="priceError" class="error note-bad">{{ priceError }}</p>
-      <template v-if="results">
-        <p class="total">
-          {{ t("{n} results", { n: results.total.toLocaleString() }) }}
-          <span v-if="results.unpriced"> · {{ t("{n} fetched listings had no usable price and were omitted.", { n: results.unpriced }) }}</span>
-          <span v-if="results.exclusions.length"> · {{ t("{shown} shown · {hidden} currency-excluded · {fetched} IDs fetched. Filtered market total unavailable; bounded results may be partial.", { shown: results.listings.length, hidden: results.currencyHidden, fetched: results.fetched }) }}</span>
-          <span v-if="stale" class="stale">· {{ t("ticks changed: search again") }}</span>
-        </p>
-        <TradeListings
-          v-if="results.listings.length"
-          :listings="results.listings"
-          :league="league"
-          :query="currentQuery"
-          :rules="rules"
-          :item-class="item.itemClass"
-          :score-levels="scoreLevels"
-          @layout="emit('layout')"
-          @error="(text) => (priceError = text)"
-        />
-      </template>
-    </section>
+        <footer class="actions">
+          <button class="primary" :disabled="loading" @click="searchPrices(false)">
+            {{ loading ? t("Searching…") : t("Search") }} ({{ checkedCount }})
+          </button>
+          <button type="button" :disabled="loading || !checkedCount" :title="t('Lower ticked min values by {n}% and search again for comparable items', { n: relaxStep })" @click="relax">
+            -{{ relaxStep }}%
+          </button>
+          <button :title="t('Search on the trade site (opens your browser)')" @click="search">
+            <AppIcon name="external-link" />
+          </button>
+        </footer>
+      </div>
+
+      <section class="pane trade-right">
+        <p v-if="priceError" class="error note-bad">{{ priceError }}</p>
+        <p v-else-if="loading && !results" class="empty">{{ t("Searching…") }}</p>
+        <template v-if="results">
+          <div v-if="ballpark && opts.showEstimate !== false" class="estimate-card">
+            <button type="button" class="est-head" :aria-expanded="estimateOpen" @click="estimateOpen = !estimateOpen">
+              <span>{{ t("Estimated Value") }}</span>
+              <AppIcon :name="estimateOpen ? 'chevron-up' : 'chevron-down'" />
+            </button>
+            <template v-if="estimateOpen">
+              <div class="est-value">≈ {{ ballpark.median }}</div>
+              <div class="est-meta">
+                <span>{{ t("Range:") }} <strong>{{ ballpark.range }}</strong></span>
+                <span class="est-rel">
+                  {{ t("Reliability:") }}
+                  <strong :class="ballpark.reliability">{{ t(ballpark.reliability === "high" ? "High" : ballpark.reliability === "medium" ? "Medium" : "Low") }}</strong>
+                </span>
+              </div>
+            </template>
+          </div>
+          <p class="total">
+            {{ t("{n} results", { n: results.total.toLocaleString() }) }}
+            <span v-if="results.unpriced" class="sub"> · {{ t("{n} unpriced omitted", { n: results.unpriced }) }}</span>
+            <span v-if="results.exclusions.length" class="sub"> · {{ t("{shown} shown ({hidden} hidden)", { shown: results.listings.length, hidden: results.currencyHidden }) }}</span>
+            <span v-if="stale" class="stale"> · {{ t("changed: search again") }}</span>
+          </p>
+          <div class="results-scroll">
+            <TradeListings
+              v-if="results.listings.length"
+              :listings="results.listings"
+              :league="league"
+              :query="currentQuery"
+              :rules="rules"
+              :item-class="item.itemClass"
+              :score-levels="scoreLevels"
+              :account="opts.account"
+              @layout="emit('layout')"
+              @error="(text) => (priceError = text)"
+            />
+            <div v-else-if="!loading" class="empty-box">
+              <p class="empty">{{ t("No matching listings.") }}</p>
+              <button v-if="checkedCount" type="button" class="small-btn" @click="relax">{{ t("Relax filters (-{n}%)", { n: relaxStep }) }}</button>
+            </div>
+          </div>
+        </template>
+        <p v-else-if="!loading && !priceError" class="empty">{{ t("Tick modifiers on the left and press Search.") }}</p>
+        <div v-if="rateLimit" class="rate-bar">
+          <span
+            class="rate-pill"
+            :class="{ bad: rateLimit.blockedSecs > 0, warn: !rateLimit.blockedSecs && rateLimit.used / Math.max(1, rateLimit.max) >= 0.7 }"
+            :title="t('Path of Exile trade API search rate limit')"
+          >
+            <span class="dot"></span>
+            <template v-if="rateLimit.blockedSecs > 0">{{ t("Rate limit: wait {s}s", { s: rateLimit.blockedSecs }) }}</template>
+            <template v-else>{{ t("Limit: {used}/{max} in {s}s", { used: rateLimit.used, max: rateLimit.max, s: rateLimit.periodSecs }) }}</template>
+          </span>
+        </div>
+      </section>
+    </div>
   </section>
 </template>
 
 <style scoped>
-.trade { display: flex; flex-direction: column; gap: 0.25em; }
-.item-head { margin: 0; }
-h2 { font-size: calc(var(--u) * 1.3); line-height: 1.12; }
+.trade { display: flex; flex-direction: column; gap: 0.3em; height: 100%; min-height: 0; }
+.item-head { margin: 0; flex: none; }
+.head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.55em; }
+h2 { font-size: calc(var(--u) * 1.15); font-weight: 600; line-height: 1.15; letter-spacing: -0.01em; }
 p { margin: 0; }
-.meta { margin-top: 0.15em; font-size: calc(var(--u) * 0.87); line-height: 1.2; }
-.own-score { padding-block: 0.2em; }
-.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em; }
-.craft-row { padding: 0.35em 0.45em; color: var(--text2); font-size: calc(var(--u) * 0.84); line-height: 1.2; }
-.craft-row > span { display: block; padding: 0.25em 0.35em 0; }
-.craft-open { display: block; width: 100%; text-align: left; padding-block: 0.22em; }
-.presets { display: flex; flex-wrap: wrap; gap: 0.25em; padding: 0.25em 0.45em; }
-.presets button.all { margin-left: auto; }
-/* Two columns of filters: a tick or a list, and its box. */
-.filters { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 0.18em 0.9em; align-items: center; padding: 0.35em 0.65em; }
-.filters .states { display: contents; }
-.filters p { grid-column: 1 / -1; color: var(--warn); font-size: calc(var(--u) * 0.87); }
-.check { min-width: 0; font-size: calc(var(--u) * 0.9); line-height: 1.2; }
-.filters select { flex: 0 1 auto; min-width: 0; margin-left: auto; padding-block: 0.1em; font-size: calc(var(--u) * 0.87); }
-.check .level { width: 3em; padding: 0.1em 0.3em; text-align: center; }
-.group { display: flex; flex-direction: column; gap: 0.15em; }
-.group .tab-label + .row { margin-top: -0.15em; }
-.row { padding: 0.12em 0.45em 0.12em 0.55em; }
-.line { display: flex; align-items: center; gap: 0.4em; cursor: pointer; }
-.text { flex: 1; min-width: 0; color: var(--text2); font-size: calc(var(--u) * 0.94); line-height: 1.18; }
-.row.on .text { color: var(--current-mods-lit); font-weight: 600; }
-.text strong { color: var(--text); }
-/* Already counted in a total: hatched, and said under it. */
+.meta { margin-top: 0.14em; font-size: calc(var(--u) * 0.82); font-weight: 400; line-height: 1.2; }
+.score-pill { display: inline-flex; align-items: center; gap: 0.25em; padding: 0.14em 0.65em; border-radius: 99px; background: var(--verdict, var(--muted)); color: var(--sel-ink); font-size: calc(var(--u) * 0.82); font-weight: 600; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.score-pill strong { font-weight: 700; }
+.top-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0.24em; padding: 0.24em 0.45em; }
+.top-bar button { padding: 0.18em 0.55em; font-size: calc(var(--u) * 0.84); font-weight: 500; }
+.top-bar button.sep { margin-left: auto; }
+.top-bar button.util { display: inline-flex; align-items: center; gap: 0.25em; }
+.trade-body { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0.4em; flex: 1; min-height: 0; }
+.trade-left { display: flex; flex-direction: column; gap: 0.3em; min-height: 0; }
+.left-scroll { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.28em; padding-right: 0.18em; }
+.core-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25em 0.75em; padding: 0.3em 0.55em; }
+.core-filters .ilvl { margin-left: auto; }
+.core-filters .warn { width: 100%; color: var(--warn); font-size: calc(var(--u) * 0.82); }
+.check { min-width: 0; font-size: calc(var(--u) * 0.86); font-weight: 400; line-height: 1.2; }
+.check .level { width: 2.8em; padding: 0.08em 0.25em; text-align: center; font-variant-numeric: tabular-nums; }
+.group { display: flex; flex-direction: column; gap: 0.16em; }
+.group .tab-label { font-size: calc(var(--u) * 0.78); font-weight: 600; letter-spacing: 0.02em; padding: 0.1em 0.55em; }
+.group .tab-label + .row { margin-top: -0.14em; }
+.row { padding: 0.18em 0.4em 0.18em 0.5em; }
+.line { display: flex; align-items: center; gap: 0.35em; cursor: pointer; }
+.text { flex: 1; min-width: 0; color: var(--text2); font-size: calc(var(--u) * 0.88); font-weight: 400; line-height: 1.24; }
+.row.on .text { color: var(--current-mods-lit); font-weight: 500; }
+.text strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 .row.covered { background: repeating-linear-gradient(135deg, transparent 0 8px, color-mix(in srgb, var(--lead-solid) 36%, transparent) 8px 10px), color-mix(in srgb, var(--role) var(--glass), transparent); }
-.note { margin-left: 0.3em; }
-.note.q20 { padding: 0.05em 0.45em; border-radius: 0.4em; background: var(--field); color: var(--accent); font-size: calc(var(--u) * 0.82); cursor: help; white-space: nowrap; }
-.now { margin-left: 0.3em; font-size: calc(var(--u) * 0.84); white-space: nowrap; }
-.row .tier { height: 1.85em; min-width: 1.85em; }
-.row .tier.t1 { height: 1.55em; min-width: 1.55em; }
+.note.q20 { margin-left: 0.25em; padding: 0.02em 0.35em; border-radius: 0.35em; background: var(--field); color: var(--accent); font-size: calc(var(--u) * 0.74); font-weight: 500; cursor: help; white-space: nowrap; }
+.origin-tag { flex: none; padding: 0.06em 0.42em; border-radius: 4px; border: 1px solid var(--line); background: var(--field); color: var(--text2); font-size: calc(var(--u) * 0.68); font-weight: 600; letter-spacing: 0.03em; line-height: 1.25; white-space: nowrap; opacity: 0.7; }
+.origin-tag.on { opacity: 1; }
+.origin-tag.fractured.on { border-color: var(--fractured); color: var(--fractured); }
+.origin-tag.desecrated.on { border-color: var(--abyssal); color: var(--abyssal); }
+.origin-tag.crafted.on { border-color: var(--accent); color: var(--accent); }
+.row .tier { height: 1.55em; min-width: 1.55em; font-size: calc(var(--u) * 0.76); font-weight: 600; }
+.row .tier.t1 { height: 1.42em; min-width: 1.42em; }
 .tier + .tier { margin-left: -0.15em; }
-.min { flex: none; width: 4em; padding: 0.08em 0.4em; text-align: right; }
-.slider { --bar: var(--price-bars); display: block; width: calc(100% - 1.75em); height: calc(var(--u) * 0.85); margin: 0 0 0.1em 1.75em; }
-.counted { margin: -0.1em 0 0.1em 1.95em; font-size: calc(var(--u) * 0.82); line-height: 1.15; color: var(--text2); }
-.payment { padding: 0.4em 0.75em; }
-.payment-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em 0.6em; }
-.payment-help { margin-top: 0.25em; color: var(--text2); font-size: calc(var(--u) * 0.84); line-height: 1.22; }
-.payment-help.pending { color: var(--warn); font-weight: 600; }
-.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); gap: 0.2em 0.6em; margin: 0.3em 0; }
-.unknown { font-size: calc(var(--u) * 0.84); }
-.actions { display: flex; gap: 0.25em; }
-.actions button { padding-block: 0.5em; }
-.actions .primary { flex: 1; font-size: calc(var(--u) * 1.03); padding-block: 0.4em; }
-.prices { display: flex; flex-direction: column; gap: 0.2em; }
-.prices .total { padding: 0.15em 0.9em 0; font-weight: 700; }
-.prices .stale { color: var(--warn); }
+.min { flex: none; width: 3.4em; padding: 0.08em 0.3em; text-align: right; font-size: calc(var(--u) * 0.85); font-variant-numeric: tabular-nums; }
+.slider { --bar: var(--price-bars); display: block; width: calc(100% - 1.5em); height: calc(var(--u) * 0.75); margin: 0.08em 0 0.08em 1.5em; }
+.drawer { padding: 0.24em 0.5em; }
+.drawer-toggle { display: flex; align-items: center; gap: 0.3em; width: 100%; background: none; padding: 0.16em 0.1em; font-size: calc(var(--u) * 0.85); font-weight: 500; color: var(--text2); text-align: left; }
+.drawer-toggle .badge { padding: 0.02em 0.42em; border-radius: 99px; background: var(--sel); color: var(--sel-ink); font-size: calc(var(--u) * 0.74); font-weight: 600; }
+.drawer-toggle .stale-dot { color: var(--warn); font-weight: 700; }
+.drawer-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.25em 0.65em; align-items: center; padding: 0.35em 0.1em 0.12em; }
+.drawer-body select { flex: 0 1 auto; min-width: 0; margin-left: auto; padding-block: 0.08em; font-size: calc(var(--u) * 0.82); }
+.drawer-body .span-all { grid-column: 1 / -1; }
+.small-btn { display: inline-flex; align-items: center; gap: 0.2em; padding: 0.14em 0.5em; font-size: calc(var(--u) * 0.82); font-weight: 500; }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(7em, 1fr)); gap: 0.18em 0.45em; margin-top: 0.28em; }
+.unknown { font-size: calc(var(--u) * 0.8); }
+.actions { flex: none; display: flex; gap: 0.3em; }
+.actions button { padding: 0.38em 0.65em; font-weight: 500; }
+.actions .primary { flex: 1; font-size: calc(var(--u) * 0.94); font-weight: 600; }
+.trade-right { display: flex; flex-direction: column; gap: 0.3em; min-height: 0; padding: 0.4em 0.5em; }
+.estimate-card { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.2em; padding: 0.4em 0.7em; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); text-align: center; }
+.est-head { display: inline-flex; align-items: center; gap: 0.25em; background: none; padding: 0; font-size: calc(var(--u) * 0.8); font-weight: 500; color: var(--text2); }
+.est-value { font-size: calc(var(--u) * 1.26); font-weight: 700; color: var(--text); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.est-meta { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.2em 0.8em; font-size: calc(var(--u) * 0.8); font-weight: 400; color: var(--text2); font-variant-numeric: tabular-nums; }
+.est-meta strong { color: var(--text); font-weight: 600; }
+.est-rel strong.high { color: var(--good); }
+.est-rel strong.medium { color: var(--warn); }
+.est-rel strong.low { color: var(--bad); }
+.trade-right .total { flex: none; font-size: calc(var(--u) * 0.84); font-weight: 600; padding: 0 0.2em; font-variant-numeric: tabular-nums; }
+.trade-right .sub { font-weight: 400; color: var(--text2); font-size: calc(var(--u) * 0.8); }
+.trade-right .stale { color: var(--warn); font-weight: 500; }
+.results-scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.empty-box { display: flex; flex-direction: column; align-items: flex-start; gap: 0.45em; padding: 0.65em 0.45em; }
+.empty { padding: 0.65em 0.45em; color: var(--text2); font-size: calc(var(--u) * 0.88); font-weight: 400; }
+.empty-box .empty { padding: 0; }
+.rate-bar { flex: none; display: flex; justify-content: flex-end; padding-top: 0.2em; border-top: 1px solid var(--line); }
+.rate-pill { display: inline-flex; align-items: center; gap: 0.38em; font-size: calc(var(--u) * 0.76); font-weight: 400; color: var(--text2); font-variant-numeric: tabular-nums; }
+.rate-pill .dot { width: 0.52em; height: 0.52em; border-radius: 50%; background: var(--good); }
+.rate-pill.warn .dot { background: var(--warn); }
+.rate-pill.warn { color: var(--warn); }
+.rate-pill.bad .dot { background: var(--bad); }
+.rate-pill.bad { color: var(--bad); font-weight: 600; }
 </style>

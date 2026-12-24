@@ -369,3 +369,69 @@ Item Level: 81
     }
   });
 });
+
+describe("waystone # modifiers pseudo filter", () => {
+  const waystone = parseItem(`Item Class: Waystones
+Rarity: Rare
+Cinder Compass
+Waystone (Tier 15)
+--------
+Item Level: 83
+--------
+{ Prefix Modifier "Frenzied" (Tier: 1) }
+Monsters have 13(10-15)% increased Attack, Cast and Movement Speed
+{ Prefix Modifier "Fecund" (Tier: 1) }
+25(20-25)% more Monster Life
+{ Suffix Modifier "of Insulation" (Tier: 1) }
+Monsters take 27(26-30)% reduced Extra Damage from Critical Hits
+{ Suffix Modifier "of Ice" (Tier: 1) }
+Area has patches of Chilled Ground`)!;
+
+  it("emits pseudo_number_of_affix_mods and ticks only it by default in similar preset", () => {
+    const found = tradeRows(waystone, data);
+    const modCountRow = found.rows.find((r) => r.key === "t-pseudo_number_of_affix_mods");
+    expect(modCountRow).toBeDefined();
+    expect(modCountRow?.value).toBe(4);
+    const picks = presetPicks(found, "similar", DEFAULT_TRADE_OPTIONS);
+    expect(picks["t-pseudo_number_of_affix_mods"]?.checked).toBe(true);
+    expect(picks["t-pseudo_number_of_affix_mods"]?.min).toBe(4);
+    expect(found.rows.filter((r) => r.group === "prefix" || r.group === "suffix").every((r) => !picks[r.key]?.checked)).toBe(true);
+  });
+});
+
+describe("fractured and desecrated mod origin toggles", () => {
+  const item = parseItem(`Item Class: Rings
+Rarity: Rare
+Test Band
+Ruby Ring
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Flaming" (Tier: 1) — Fractured }
++75(70-79) to maximum Life (fractured)
+{ Suffix Modifier "of the Abyss" (Tier: 1) — Desecrated }
++35(31-35)% to Fire Resistance (desecrated)`)!;
+
+  it("switches between generic explicit and origin-specific stat IDs based on useOrigin", () => {
+    const found = tradeRows(item, data);
+    const frac = found.rows.find((r) => r.origin === "fractured");
+    const desc = found.rows.find((r) => r.origin === "desecrated");
+    expect(frac).toBeDefined();
+    expect(desc).toBeDefined();
+    const picks = presetPicks(found, "exact", DEFAULT_TRADE_OPTIONS);
+    expect(picks[frac!.key]?.useOrigin).toBe(false);
+    expect(picks[desc!.key]?.useOrigin).toBe(false);
+    const qExplicit = tradeQuery(found, picks, DEFAULT_TRADE_OPTIONS, item) as Query;
+    const idsExplicit = qExplicit.query.stats[0].filters.map((f: { id: string }) => f.id);
+    expect(idsExplicit.some((id: string) => id.startsWith("fractured.stat_"))).toBe(false);
+    expect(idsExplicit.some((id: string) => id.startsWith("desecrated.stat_"))).toBe(false);
+
+    // Turning useOrigin on restricts to fractured.stat_* / desecrated.stat_*
+    picks[frac!.key] = { ...picks[frac!.key], useOrigin: true };
+    picks[desc!.key] = { ...picks[desc!.key], useOrigin: true };
+    const qOrigin = tradeQuery(found, picks, DEFAULT_TRADE_OPTIONS, item) as Query;
+    const idsOrigin = qOrigin.query.stats[0].filters.map((f: { id: string }) => f.id);
+    expect(idsOrigin.some((id: string) => id.startsWith("fractured.stat_"))).toBe(true);
+    expect(idsOrigin.some((id: string) => id.startsWith("desecrated.stat_"))).toBe(true);
+  });
+});

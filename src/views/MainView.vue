@@ -144,7 +144,7 @@ onUnmounted(() => {
     <template v-else>
     <HelpGuide v-if="!item" :settings="settings" @open-options="optionsOpen = true" @open-help="helpOpen = true" />
     <details v-else class="guide-folded">
-      <summary>{{ t("What LazyPoe2 does") }}</summary>
+      <summary>{{ t("What DabloonPoe does") }}</summary>
       <HelpGuide :settings="settings" @open-options="optionsOpen = true" @open-help="helpOpen = true" />
     </details>
 
