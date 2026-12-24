@@ -5,7 +5,7 @@
 import tradeData from "../data/trade-data.json";
 import { classLabel, statKey } from "./stat-key";
 import { readInstilled } from "./instilling";
-import { grantedSkill, type Defences, type ParsedItem } from "./parser";
+import { type Defences, type ParsedItem } from "./parser";
 import { findBaseName, isRelic, type ModData, type TradeStatIds } from "./possible-mods";
 import { ELEMENTS, weaponDps, type Element, type Range } from "./weapon";
 import type { SaleType } from "../settings";
@@ -395,7 +395,7 @@ export const RESISTANCES = [...ELEMENTS, "chaos"] as const;
 export type Resistance = (typeof RESISTANCES)[number];
 
 /** A line's stat in English, without its numbers nor what the game adds after it ("(rune)"…). */
-function englishStat(line: string, data: ModData): string {
+function englishStat(line: string, _data: ModData): string {
   const bare = line
     .replace(/\s*[—–-]\s*(?:Unscalable Value|Valeur non modulable)$/i, "")
     .replace(/\s*\((?:implicit|implicite|rune|enchant|crafted|fractured|desecrated|augmented)\)$/i, "");

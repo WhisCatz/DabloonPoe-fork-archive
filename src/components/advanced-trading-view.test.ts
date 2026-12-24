@@ -2,7 +2,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { type Component } from "vue";
 import official from "../item/fixtures/trade-filters-official.json";
-import currency from "../item/fixtures/currency-divine.txt?raw";
 import rareGloves from "../item/fixtures/rare-gloves.txt?raw";
 import { click, createViewApp, enter, ViewNode } from "./view-nodes";
 

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import AppIcon from "../components/AppIcon.vue";
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 import { t } from "../i18n";
 import { debugState, watchDebugState } from "../debug";

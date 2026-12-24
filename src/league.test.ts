@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ref } from "vue";
 import overlay from "./views/OverlayView.vue?raw";
 import tradePanel from "./components/TradePanel.vue?raw";
-import marketView from "./components/MarketView.vue?raw";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));

@@ -13,7 +13,7 @@ import TierMarks from "./TierMarks.vue";
 import { readable } from "../readable-color";
 import { WEAPON_SLOTS, inactiveSlot, slotTitle } from "../item/gear-slots";
 import { remembered } from "../options-place";
-import { language, t } from "../i18n";
+import { t } from "../i18n";
 
 const settings = ref<Settings | null>(null);
 const search = remembered("items.search", "");
